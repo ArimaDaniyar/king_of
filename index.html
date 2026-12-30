@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Король трёх холмов</title>
+<meta name="description" content="3D-игра о трёх замках и расколотой Короне. Играй один или позови двух друзей по ссылке.">
+<meta property="og:title" content="Король трёх холмов">
+<meta property="og:description" content="Король, маг и огр делят расколотую Корону. Заходи в комнату и займи свой замок.">
+<meta name="claude:search" content="Браузерная 3D-игра на русском: стратегия и выживание от третьего лица. Три роли на выбор: король с мечом, маг с посохом, огр с кувалдой, у каждой свой замок и сюжет. Экономика, рубка леса и добыча камня, крафт оружия, инвентарь, ночные атаки теней, боссы, пещера под озером, ездовые звери, зима. Одиночная игра против компьютера и совместная на троих по ссылке.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Ruslan+Display&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Игровое поле"></canvas>
+<div id="floats" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="res"></div>
+    <div id="clock">
+      <div id="dayname"></div>
+      <div class="bar" id="daybar"><i></i><b></b></div>
+      <div id="winter"></div>
+    </div>
+  </div>
+  <div id="goal"></div>
+  <div id="boss" hidden><span></span><div class="bar"><i></i></div></div>
+  <div id="story" hidden><b></b><p></p></div>
+  <div id="toasts" role="status"></div>
+  <canvas id="map" width="208" height="208" role="img" aria-label="Карта вокруг героя"></canvas>
+  <div id="sys">
+    <button id="bmap" type="button">Карта<kbd>M</kbd></button>
+    <button id="brealm" type="button">Соседи<kbd>N</kbd></button>
+    <button id="bpause" type="button">Меню</button>
+  </div>
+  <div id="low">
+    <div id="life"><span></span><div class="bar"><i></i></div></div>
+    <div id="belt"></div>
+  </div>
+  <div id="stick" hidden><i></i></div>
+  <div id="acts">
+    <button id="buse" type="button" hidden></button>
+    <button id="bride" type="button"></button>
+    <button id="bmode" type="button"></button>
+    <button id="bspin" type="button"></button>
+    <button id="bhit" type="button">Удар<kbd>ЛКМ</kbd></button>
+  </div>
+</div>
+
+<div id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle" hidden>
+  <div id="pbox">
+    <header><h2 id="ptitle"></h2><button id="pclose" type="button">Закрыть</button></header>
+    <div id="pbody"></div>
+  </div>
+</div>
+
+<main id="menu"><div id="mbox"><h1>Король трёх холмов</h1><p>Загрузка мира…</p></div></main>
+
+<script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="world.js"></script>
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="gfx.js"></script>
+<script src="models.js"></script>
+<script src="meshopt.js"></script>
+<script src="heroes.js"></script>
+<script src="units.js"></script>
+<script src="icons.js"></script>
+<script src="net.js"></script>
+<script src="view.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
