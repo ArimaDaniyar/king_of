@@ -108,7 +108,7 @@ function music() {
   const now = audio.currentTime
   if (noteAt < now) noteAt = now + 0.2
   if (noteAt > now + 0.4) return
-  const dark = running && (isNight() || inCave(heroOf(me))), scale = dark ? [146.8, 174.6, 196, 220, 261.6] : [[293.7, 329.6, 392, 440, 523.3], [261.6, 293.7, 349.2, 392, 466.2], [220, 261.6, 293.7, 329.6, 392]][running ? me : menuCam.role]
+  const place = running ? zoneOf(heroOf(me)) : 0, dark = running && (place === 1 || (!place && isNight())), scale = dark ? [146.8, 174.6, 196, 220, 261.6] : [[293.7, 329.6, 392, 440, 523.3], [261.6, 293.7, 349.2, 392, 466.2], [220, 261.6, 293.7, 329.6, 392]][running ? me : menuCam.role]
   if (noteN % 16 === 0) for (const m of [0.5, 0.75]) tone(scale[0] * m, noteAt, 5.5, 'sine', 0.05, busM)
   if (Math.random() < (dark ? 0.3 : 0.6)) { const f = scale[Math.floor(Math.random() * 5)] * (Math.random() < 0.25 ? 2 : 1); tone(f, noteAt, 1.6, 'triangle', 0.055, busM); tone(f * 2, noteAt, 0.5, 'sine', 0.02, busM) }
   noteN++
@@ -139,6 +139,11 @@ function onEvent(e) {
   else if (k === 'stars') { wave(a, b, 6.8, '#8fb8ff', 0.8); for (let i = 0; i < 9; i++) { const q = i * 2.4, r = Math.sqrt(i) * 2.1, x = a + Math.cos(q) * r, z = b + Math.sin(q) * r; addShot('stars', x - 7, z - 4, 0, x, z, 0, 0.42, 0.3, 0.12 + i * 0.09, hAt(a, b) + 24) } }
   else if (k === 'quake' || k === 'spin') { wave(a, b, k === 'spin' ? 5.4 : 7.4, k === 'spin' ? '#ffe9b0' : '#ffb060'); if (k === 'spin') { const o = objs.get(c); if (o) o.spin = 0.45 } else { puff(a, b, '#b5a07a', 16, 2, 0.3, 1.4); shake = 0.35 } }
   else if (k === 'heal') for (let i = 0; i < 16; i++) emit(a + rnd(-0.7, 0.7), hAt(a, b) + rnd(0, 1.8), b + rnd(-0.7, 0.7), '#8fff9a', 0.16, 1, 0, 1.3, 0, 0, 3, 0.9, 0)
+  else if (k === 'mend') { const y = hAt(a, b), l = Math.hypot(a - c, b - d); for (let i = 0; i < 12; i++) emit(a + rnd(-0.5, 0.5), y + rnd(0, 1.7), b + rnd(-0.5, 0.5), '#ffe58a', 0.14, 0.9, 0, 1.2, 0, 0, 3, 0.9, 0); for (let i = 0; i < l * 2; i++) { const q = i / (l * 2); emit(mix(c, a, q), mix(hAt(c, d) + 2, y + 1.2, q), mix(d, b, q), '#ffe58a', 0.09, 0.4, 0, 0.3, 0, 0, 3, 0.8, 0) } }
+  else if (k === 'chest') { const y = hAt(a, b) + 0.7, col = ['#ffcf4a', '#9fe0ff', '#ffb0a0'][c]; for (let i = 0; i < 26 + c * 14; i++) emit(a, y, b, i % 3 ? '#ffd76a' : col, 0.13, 1.3, rnd(-1.6, 1.6), rnd(2, 5), rnd(-1.6, 1.6), 5, 3.4, 0.9, 0); light(a, b, '#ffc24a', 50); sfx('win', a, b); forageAt = 0 }
+  else if (k === 'door') { if (a === me) { closePanel(); look.yaw = b ? 0 : HILLS[me].face + Math.PI; look.pitch = 0.16 } }
+  else if (k === 'duel') { if (a === me || b === me) { closePanel(); look.yaw = a === me ? -Math.PI / 2 : Math.PI / 2; look.pitch = 0.14; $('story').hidden = true; storyT = 0 } }
+  else if (k === 'duelend') { if (a === me || b === me) { sfx(a === me ? 'win' : 'lose'); look.yaw = HILLS[me].face + Math.PI; story(a === me ? 'Победа в Вальхалле' : 'Поражение в Вальхалле', a === me ? 'Залы павших запомнят твой удар.' : 'Валькирии вернули тебя домой. Завтра можно попробовать снова.') } }
   else if (k === 'chapter') { story(CHAPTERS[b].name, STORY[me][b]); sfx('win') }
   else if (k === 'ping') { addPing(b, c, d); sfx('ping') }
   else if (k === 'morning') { if (net.role === 'solo' && running) store(); mapImg = null }
@@ -171,11 +176,11 @@ function hud() {
   setText($('life').firstElementChild, h.down ? `Без сил, замок через ${Math.ceil(net.role === 'client' ? r.rest || 0 : h.down)} с` : `${ROLES[me].short}: ${Math.max(0, hp)} из ${max}`)
   setHtml($('belt'), r.inv.map((q, i) => `<button type="button" data-i="${i}" class="cell${i === r.sel ? ' on' : ''}" aria-label="${q ? ITEM[q.i].name : 'Пусто'}, ячейка ${i + 1}">${q ? `<img src="${iconUrl[q.i]}" alt="">${q.n > 1 ? `<b>${q.n}</b>` : ''}` : ''}<i>${i + 1}</i></button>`).join('') + '<button type="button" id="bpack">Сумка<kbd>I</kbd></button>')
   setHtml($('bmode'), (r.mode === 'follow' ? 'Войско за мной' : 'Войско у замка') + '<kbd>F</kbd>')
-  $('bmode').hidden = !r.armyN
+  $('bmode').hidden = !r.armyN || zoneOf(h) > 1
   setHtml($('bspin'), (r.spec > 0 ? Math.ceil(r.spec) + ' с' : ROLES[me].special) + '<kbd>Пробел</kbd>')
   $('bspin').disabled = r.spec > 0
   const m = W.mounts[me], close = m && dist(m, h) < 4.2
-  $('bride').hidden = !!h.down || inCave(h)
+  $('bride').hidden = !!h.down || away(h)
   setHtml($('bride'), (h.ride ? 'Слезть' : close ? 'Сесть верхом' : 'Позвать зверя') + '<kbd>H</kbd>')
   const t = nearThing(), b = $('buse')
   b.hidden = !t
@@ -186,8 +191,14 @@ function hud() {
     ring.scale.setScalar(t.r)
   }
   const boss = W.ents.find(u => MOB[u.k].boss && u.hp > 0 && dist(u, h) < 60)
-  $('boss').hidden = !boss
-  if (boss) { setText($('boss').firstElementChild, MOB[boss.k].name); $('boss').querySelector('i').style.transform = `scaleX(${clamp(boss.hp / boss.max, 0, 1)})` }
+  const fight = W.duel && (W.duel.a === me || W.duel.b === me) ? W.duel : null
+  $('boss').hidden = !boss && !fight
+  if (fight) $('goal').hidden = true
+  if (fight) {
+    const j = fight.a === me ? fight.b : fight.a, g = heroOf(j)
+    setText($('boss').firstElementChild, fight.wait > 0 ? `Бой через ${Math.ceil(fight.wait)}` : `${W.realms[j].name || ROLES[j].short}, осталось ${Math.ceil(fight.left)} с`)
+    $('boss').querySelector('i').style.transform = `scaleX(${clamp(g.hp / g.max, 0, 1)})`
+  } else if (boss) { setText($('boss').firstElementChild, MOB[boss.k].name); $('boss').querySelector('i').style.transform = `scaleX(${clamp(boss.hp / boss.max, 0, 1)})` }
   drawMini()
 }
 function nearThing() {
@@ -197,17 +208,39 @@ function nearThing() {
   const test = (o, rad, label, run) => { const d = dist(h, o) - rad; if (d < bd) { bd = d; best = { o, r: rad + 0.9, label, run } } }
   for (const o of W.heroes) if (o !== h && o.down && W.realms[o.team].alive) test(o, 0.6, 'Поднять на ноги', () => send('revive', o.team))
   if (best) return best
-  if (inCave(h)) test({ x: CAVE.x - 1, z: CAVE.z }, 2.5, 'Выйти наружу', () => send('cave'))
+  const zone = zoneOf(h)
+  if (zone === 3) return null
+  if (zone === 2) {
+    const spot = (k, label, run) => { const [x, z, rad] = HALL_SPOT[k]; test({ x: HALL(me).x + x, z }, rad, label, run) }
+    bd = 1.6
+    spot('exit', 'Выйти из замка', () => send('enter'))
+    spot('throne', 'Править', openCastle(0))
+    spot('forge', 'Мастерская', () => openPanel(panelPack))
+    spot('chest', 'Сундук замка', () => openPanel(panelPack))
+    spot('army', 'Нанять бойцов', openCastle(1))
+    spot('portal', 'Врата Вальхаллы', () => openPanel(panelDuel))
+    spot('feast', 'Устроить пир', () => { if (r.mood >= 100) toast('Народ и так счастлив'); else if (!canPay(r, FEAST)) toast('На пир нужно 30 еды и 15 золота', 'bad'); else { send('feast'); toast('Пир удался, настроение +20', 'good') } })
+    return best
+  }
+  if (zone === 1) test({ x: CAVE.x - 1, z: CAVE.z }, 2.5, 'Выйти наружу', () => send('cave'))
   else {
     test(CAVE_IN, 2.6, 'Спуститься в пещеру', () => send('cave'))
-    for (const p of r.plots) test(p, 3, p.type ? BUILD[p.type].name : 'Строить', () => openPanel(p.type ? panelBuilding(p) : panelBuild(p)))
-    test(HILLS[me], CASTLE_R, 'Мой замок', () => openPanel(panelCastle))
+    const open = openPlots(r)
+    for (const p of r.plots) {
+      if (p.type) test(p, 3, BUILD[p.type].name, () => openPanel(panelBuilding(p)))
+      else if (p.was) test(p, 3, `Руины: ${BUILD[p.was].name}`, () => openPanel(panelRuin(p)))
+      else if (p.k < open) test(p, 3, 'Строить', () => openPanel(panelBuild(p)))
+      else if (p.k < open + 4) test(p, 3, 'Купить землю', openCastle(2))
+    }
+    for (const q of r.wall.seg) if (isGate(q) || (q.hp < q.max && dist(h, q) < 6)) test(q, 2.4, !r.wall.lvl ? 'Построить стены' : q.hp < q.max ? 'Чинить стены' : WALLS[r.wall.lvl].names[me], openCastle(2))
+    test(front(me, CASTLE_R), 2.4, 'Войти в замок', () => send('enter'))
+    test(HILLS[me], CASTLE_R, 'Мой замок', openCastle(0))
     for (const o of W.realms) if (o !== r && o.alive) test(HILLS[o.i], CASTLE_R, ROLES[o.i].castle, () => openPanel(panelRealm(o.i)))
   }
   if (best) return best
   bd = 3.4
-  for (const f of W.forage) if (f.on) test(f, 0.4, FORAGE[f.k].name, () => { heroOf(me).atk++; send('gather', f.id) })
-  if (best || inCave(h)) return best
+  for (const f of W.forage) if (f.on) test(f, f.k === 'chest' ? 0.9 : 0.4, f.k === 'chest' ? `Открыть: ${LOOT[f.tier].name.toLowerCase()}` : FORAGE[f.k].name, () => { heroOf(me).atk++; send('gather', f.id) })
+  if (best || zone) return best
   bd = 0.3
   for (const n of W.nature) if (n.hp > 0) test(n, reachOf(n), GAIN[n.kind].act, () => { send('work', n.id); if (net.role === 'client' && n.kind !== 'bush' && axeAt(r) >= 0) r.sel = axeAt(r) })
   if (best) best.r = 1.9
@@ -247,9 +280,14 @@ function mapImage() {
 function drawBlips(c, put, k, full) {
   const dot = (o, r, col, line) => { const [x, y] = put(o); c.fillStyle = col; c.beginPath(); c.arc(x, y, r * k, 0, 7); c.fill(); if (line) { c.lineWidth = 2 * k; c.strokeStyle = line; c.stroke() } }
   dot(CAVE_IN, 3.4, '#15101f', '#62d5ff')
+  for (const r of W.realms) if (r.wall.lvl) {
+    const [x, y] = put(HILLS[r.i]), R = Math.abs(put({ x: HILLS[r.i].x + WALL_R, z: 0 })[0] - x)
+    c.strokeStyle = TEAM[r.i]; c.lineWidth = (1.2 + r.wall.lvl * 0.7) * k
+    for (const q of r.wall.seg) if (q.hp > 0) { c.beginPath(); c.arc(x, y, R, Math.PI / 2 - q.a - ARC * 0.92, Math.PI / 2 - q.a + ARC * 0.92); c.stroke() }
+  }
   for (const r of W.realms) { const own = ownerOf(r.i); dot(HILLS[r.i], 7, own < 0 ? '#2a2440' : TEAM[own], '#fff7ee') }
   for (const u of W.ents) {
-    if (u.dead || u.hid || inCave(u) || u.k === 'worker' || (u.k === 'mount' && (u.team !== me || heroOf(me).ride))) continue
+    if (u.dead || u.hid || away(u) || u.k === 'worker' || (u.k === 'mount' && (u.team !== me || heroOf(me).ride))) continue
     if (u.k === 'hero') { if (u.team !== me && W.realms[u.team].alive) dot(u, 4, TEAM[u.team], u.down ? '#ff5a4a' : '#ffd34d'); continue }
     if (MOB[u.k].boss) dot(u, 5, '#7a1030', '#ff5a4a')
     else if (u.k === 'mount') dot(u, 2.4, '#ffd34d')
@@ -262,9 +300,29 @@ function meArrow(c, x, y, k) {
   c.save(); c.translate(x, y); c.rotate(-look.yaw); c.beginPath(); c.moveTo(0, -9 * k); c.lineTo(6 * k, 7 * k); c.lineTo(0, 3.5 * k); c.lineTo(-6 * k, 7 * k); c.closePath()
   c.fillStyle = '#ffd34d'; c.strokeStyle = '#390819'; c.lineWidth = 2.4 * k; c.stroke(); c.fill(); c.restore()
 }
-const mapSpot = h => inCave(h) ? CAVE_IN : h
+const mapSpot = h => [h, CAVE_IN, HILLS[hallOf(h.x)], HILLS[me]][zoneOf(h)]
+const caveMap = () => cached('cavemap', () => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), im = x.createImageData(280, 260)
+  for (let j = 0, k = 0; j < 260; j++) for (let i = 0; i < 280; i++, k += 4) {
+    const d = caveEdge(CAVE.x - 16 + i / 2, CAVE.z - 56 + j / 2), q = d < 0 ? [112, 104, 150] : d < 1.2 ? [58, 50, 88] : [24, 18, 38]
+    im.data.set([...q, 255], k)
+  }
+  c.width = 280; c.height = 260
+  x.putImageData(im, 0, 0)
+  return c
+})
+function drawCave(c, h) {
+  const s = 2.4, dot = (o, r, col, line) => { c.fillStyle = col; c.beginPath(); c.arc(104 + (o.x - h.x) * s, 104 + (o.z - h.z) * s, r, 0, 7); c.fill(); if (line) { c.lineWidth = 3; c.strokeStyle = line; c.stroke() } }
+  c.fillStyle = '#181226'; c.fillRect(0, 0, 208, 208)
+  c.drawImage(caveMap(), 104 + (CAVE.x - 16 - h.x) * s, 104 + (CAVE.z - 56 - h.z) * s, 140 * s, 130 * s)
+  dot(CAVE, 9, '#6d9a4a', '#fff7ee')
+  for (const f of W.forage) if (f.on && f.x > 500 && dist(f, h) < 42) dot(f, f.k === 'chest' ? 7 : 4, f.k === 'chest' ? ['#c98a4a', '#cfd8e2', '#ffd34d'][f.tier] : f.k === 'crystal' ? '#62d5ff' : '#b9a08a', f.k === 'chest' ? '#390819' : '')
+  for (const u of W.ents) if (!u.dead && !u.hid && u.team !== me && inCave(u) && dist(u, h) < 42) dot(u, 5, u.team < 3 ? TEAM[u.team] : '#ff4a3a')
+  meArrow(c, 104, 104, 1.8)
+}
 function drawMini() {
-  const c = $('map').getContext('2d'), h = mapSpot(heroOf(focusRealm())), r = 72, s = 208 / (r * 2)
+  const c = $('map').getContext('2d'), at = heroOf(focusRealm()), h = mapSpot(at), r = 72, s = 208 / (r * 2)
+  if (inCave(at)) return drawCave(c, at)
   c.fillStyle = '#6d6a70'; c.fillRect(0, 0, 208, 208)
   c.drawImage(mapImage(), 104 - (h.x + 210) * s, 104 - (h.z + 210) * s, 420 * s, 420 * s)
   drawBlips(c, o => [104 + (o.x - h.x) * s, 104 + (o.z - h.z) * s], 1.7)
@@ -326,30 +384,61 @@ const act = (...a) => () => send(...a)
 
 const panelBuild = p => () => {
   const r = mine()
-  if (p.type) { setTimeout(closePanel); return ['', ''] }
+  if (p.type || p.was || p.k >= openPlots(r)) { setTimeout(closePanel); return ['', ''] }
   return ['Что построить?', `<p>Свободных рук: ${freeHands(r)} из ${r.pop}. Ферме, лесопилке, каменоломне и рынку нужно по 2 работника. Без лесопилки и каменоломни дерево и камень добываешь ты сам своим топором.</p><div class="list">${Object.entries(BUILD).map(([k, b]) => row(b.name, b.info, b.cost, btn('b-' + k, 'Строить', canPay(r, b.cost), act('build', p.k, k)))).join('')}</div>`]
 }
 const panelBuilding = p => () => {
   if (!p.type) { setTimeout(closePanel); return ['', ''] }
   const r = mine(), b = BUILD[p.type], c = upCost(p), rep = { wood: Math.ceil((p.max - p.hp) / 7) }
-  return [`${b.name}, уровень ${p.lvl}`, `<p>${b.info} Прочность ${Math.ceil(p.hp)} из ${p.max}.</p><div class="list">${p.lvl < 3 ? row('Улучшить', `Уровень ${p.lvl + 1}: отдача больше, стены крепче.`, c, btn('b-up', 'Улучшить', canPay(r, c), act('up', p.k))) : row('Высший уровень', 'Лучше уже не бывает.', null, '')}${p.hp < p.max ? row('Починить', 'Вернуть полную прочность.', rep, btn('b-rep', 'Починить', canPay(r, rep), act('fix', p.k))) : ''}${row('Снести', 'Участок освободится, ресурсы не вернутся.', null, btn('b-del', 'Снести', true, act('raze', p.k)))}</div>`]
+  return [`${b.name}, уровень ${p.lvl}`, `<p>${b.info} Прочность ${Math.ceil(p.hp)} из ${p.max}.</p><div class="list">${p.lvl < 3 ? row('Улучшить', `Уровень ${p.lvl + 1}: отдача больше, стены крепче.`, c, btn('b-up', 'Улучшить', canPay(r, c), act('up', p.k))) : row('Высший уровень', 'Лучше уже не бывает.', null, '')}${p.hp < p.max ? row('Починить', 'Вернуть полную прочность.', rep, btn('b-rep', 'Починить', canPay(r, rep), act('fix', p.k))) : ''}${row('Снести', 'Останутся руины. Их можно восстановить на том же уровне или расчистить.', null, btn('b-del', 'Снести', true, act('raze', p.k)))}</div>`]
 }
-function panelCastle() {
-  const r = mine(), n = r.armyN, cap = armyCap(r), free = n < cap && r.pop > 2, feast = { food: 30, gold: 15 }, rep = { stone: 20 }, max = CASTLE_HP[r.clvl], cc = castleCost(r)
-  const why = !cap ? 'Сначала построй казарму.' : n >= cap ? 'Казармы полны: улучши или построй ещё.' : r.pop <= 2 ? 'Слишком мало жителей.' : 'Каждый боец уходит из числа жителей.'
-  return [`${ROLES[me].castle}, уровень ${r.clvl}`, `<p>Прочность ${Math.ceil(r.hp)} из ${max}. Настроение ${Math.round(r.mood)}, стремится к ${clamp(Math.round(moodTarget(r)), 0, 100)}. Ниже 26 начнётся бунт, при 0 тебя свергнут.</p>
+const panelRuin = p => () => {
+  if (!p.was) { setTimeout(closePanel); return ['', ''] }
+  const r = mine(), c = ruinCost(p)
+  return [`Руины: ${BUILD[p.was].name}`, `<p>Здесь стояла постройка ${p.wasLvl} уровня. Восстановить её вдвое дешевле, чем строить заново.</p><div class="list">${row('Восстановить', `Сразу вернётся ${p.wasLvl} уровень с полной прочностью.`, c, btn('u-back', 'Восстановить', canPay(r, c), act('restore', p.k)))}${row('Расчистить', 'Участок станет пустым, можно строить другое.', null, btn('u-clear', 'Расчистить', true, act('clear', p.k)))}</div>`]
+}
+const FEAST = { food: 30, gold: 15 }
+let castleTab = 0
+const openCastle = t => () => { castleTab = t; openPanel(panelCastle) }
+const CASTLE_TABS = [
+  r => {
+    const rep = { stone: 20 }, max = CASTLE_HP[r.clvl], cc = castleCost(r), far = zoneOf(heroOf(me)) !== 2
+    return `<p>Прочность ${Math.ceil(r.hp)} из ${max}. Настроение ${Math.round(r.mood)}, стремится к ${clamp(Math.round(moodTarget(r)), 0, 100)}. Ниже 26 начнётся бунт, при 0 тебя свергнут.</p>
 <h3>Налоги</h3><div class="seg">${['Низкие', 'Обычные', 'Высокие'].map((t, i) => btn('t-' + i, t, true, act('tax', i), `aria-pressed="${r.tax === i}"`)).join('')}</div>
-<h3>Войско: ${n} из ${cap}</h3><p>${why}</p><div class="list">${Object.entries(TROOPS).map(([k, t]) => row(t.names[me], t.info, t.cost, btn('h-' + k, 'Нанять', free && canPay(r, t.cost), act('hire', k)))).join('')}</div>
-<h3>Дела замка</h3><div class="list">${row('Мастерская и сундук', 'Оружие, доспехи, зелья и хранение вещей.', null, btn('c-pack', 'Открыть', true, () => openPanel(panelPack)))}${row('Пир для народа', 'Настроение +20 сразу.', feast, btn('c-feast', 'Устроить', canPay(r, feast) && r.mood < 100, act('feast')))}${r.clvl < 3 ? row(`Замок ${r.clvl + 1} уровня`, 'Крепче стены, сильнее залпы, +4 места для жителей.', cc, btn('c-up', 'Улучшить', canPay(r, cc), act('castle'))) : ''}${r.hp < max ? row('Починить стены', 'Прочность +150.', rep, btn('c-rep', 'Починить', canPay(r, rep), act('repair'))) : ''}</div>`]
+<h3>Дела замка</h3><div class="list">${far ? row('Войти внутрь', 'Тронный зал, кузня, сундук и врата Вальхаллы.', null, btn('c-in', 'Войти', dist(heroOf(me), HILLS[me]) < CASTLE_R + 6, act('enter'))) : ''}${row('Мастерская и сундук', 'Оружие, доспехи, зелья и хранение вещей.', null, btn('c-pack', 'Открыть', true, () => openPanel(panelPack)))}${row('Пир для народа', 'Настроение +20 сразу.', FEAST, btn('c-feast', 'Устроить', canPay(r, FEAST) && r.mood < 100, act('feast')))}${r.clvl < 3 ? row(`Замок ${r.clvl + 1} уровня`, `Крепче стены, сильнее залпы, +4 места для жителей. Новый боец: ${TROOPS[ROSTER[me].find(k => TROOPS[k].lvl === r.clvl + 1)].names[me].toLowerCase()}.`, cc, btn('c-up', 'Улучшить', canPay(r, cc), act('castle'))) : ''}${r.hp < max ? row('Починить замок', 'Прочность +150.', rep, btn('c-rep', 'Починить', canPay(r, rep), act('repair'))) : ''}</div>`
+  },
+  r => {
+    const cap = armyCap(r), n = armyUse(r), why = !cap ? 'Сначала построй казарму.' : n >= cap ? 'Казармы полны: улучши или построй ещё.' : r.pop <= 2 ? 'Слишком мало жителей.' : 'Каждый боец уходит из числа жителей.'
+    const auto = [['', 'Выключена'], ['same', 'Таких же'], ['mix', 'Пополам'], ...ROSTER[me].filter(k => TROOPS[k].lvl <= r.clvl).map(k => [k, TROOPS[k].names[me]])]
+    return `<h3>Занято мест: ${n} из ${cap}</h3><p>${why}</p><div class="list">${ROSTER[me].map(k => { const t = TROOPS[k], shut = t.lvl > r.clvl; return row(t.names[me], `${t.info[me]}${t.size > 1 ? ' Занимает 2 места.' : ''}`, t.cost, btn('h-' + k, shut ? `Замок ${t.lvl} ур.` : 'Нанять', mayHire(r, k) && canPay(r, t.cost), act('hire', k))) }).join('')}</div>
+<h3>Автопокупка после боя</h3><p>Когда бой стихнет, казарма сама наймёт замену павшим за обычную цену. Кого брать?</p><div class="seg">${auto.map(([k, t]) => btn('a-' + (k || 'off'), t, true, act('auto', k), `aria-pressed="${(r.auto || '') === k}"`)).join('')}</div>`
+  },
+  r => {
+    const lvl = r.wall.lvl, next = WALLS[lvl + 1], whole = r.wall.seg.filter(q => q.hp > 0).length, fix = lvl && wallMissing(r) > 0 ? wallFix(r) : null, land = LAND_COST[r.land], ruins = r.plots.filter(p => p.was)
+    return `<h3>Стены${lvl ? `: ${WALLS[lvl].names[me].toLowerCase()}, уровень ${lvl} из 3` : ''}</h3>${lvl ? `<p>Целых участков: ${whole} из ${WALL_N}. Ворота сами открываются своим и союзникам.</p>` : '<p>Стена окружит весь город. В ней четверо ворот, они открываются только своим и союзникам.</p>'}<div class="list">${next ? row(next.names[me], next.info, next.cost, btn('w-up', lvl ? 'Улучшить' : 'Построить', canPay(r, next.cost), act('wall'))) : row('Высший уровень', 'Крепче стен на холмах нет.', null, '')}${fix ? row('Починить стены', 'Закрыть проломы и вернуть полную прочность.', fix, btn('w-fix', 'Починить', canPay(r, fix), act('wallfix'))) : ''}</div>
+<h3>Земля: участков ${openPlots(r)} из ${PLOTS}</h3><div class="list">${land ? row('Купить землю', 'Ещё 4 участка под постройки вокруг города.', land, btn('l-buy', 'Купить', canPay(r, land), act('land'))) : row('Вся земля твоя', 'Дальше начинаются дикие места.', null, '')}</div>${ruins.length ? `<h3>Руины</h3><div class="list">${ruins.map(p => row(`${BUILD[p.was].name}, уровень ${p.wasLvl}`, 'Вернётся на прежний уровень.', ruinCost(p), btn('q-' + p.k, 'Восстановить', canPay(r, ruinCost(p)), act('restore', p.k)))).join('')}</div>` : ''}`
+  }
+]
+function panelCastle() {
+  const r = mine()
+  return [`${ROLES[me].castle}, уровень ${r.clvl}`, `<div class="seg tabs">${['Замок', 'Войско', 'Стены и земля'].map((t, i) => btn('c-tab' + i, t, true, () => { castleTab = i; $('pbox').scrollTop = 0 }, `aria-pressed="${castleTab === i}"`)).join('')}</div>${CASTLE_TABS[castleTab](r)}`]
+}
+const duelRow = j => {
+  const r = mine(), o = W.realms[j], bar = duelBar(r, o), asked = W.dare[j][me], sent = W.dare[me][j]
+  return row(asked ? 'Принять вызов' : `Дуэль: ${o.name || ROLES[j].short}`, bar || (asked ? 'Соперник ждёт тебя в Вальхалле.' : sent ? 'Вызов отправлен, ждём ответа.' : `Победитель берёт до ${DUEL.gold} золота${r.valor < DUEL.valor ? ` и +${DUEL.hp} здоровья навсегда` : ''}.`), null, btn('v-duel' + j, asked ? 'Принять' : 'Вызвать', !bar && (asked || !sent), act('duel', j)), `<span class="seal" style="background:${TEAM[j]}"></span>`)
+}
+function panelDuel() {
+  const r = mine()
+  return ['Вальхалла', `<p>Зал павших открыт днём. Вы бьётесь один на один, без войска и зверей, раз в день. Проигравший не погибает, а возвращается домой.</p><p>Твоих побед: ${r.valor} из ${DUEL.valor}, здоровье от них +${r.valor * DUEL.hp}.</p><div class="list one">${W.realms.filter(o => o !== r && o.alive).map(o => duelRow(o.i)).join('') || '<p>Соперников не осталось.</p>'}</div>`]
 }
 const itemInfo = id => { const t = ITEM[id]; return t.w ? `${t.w.chop ? t.info + '. ' : ''}Урон ${t.w.dmg}${t.w.shot ? ', издалека' : ''}${t.w.burn ? ', поджигает' : ''}${t.w.slow ? ', замедляет' : ''}${t.w.stun ? ', оглушает' : ''}${t.w.splash ? ', по площади' : ''}${t.w.crush ? ', крушит стены' : ''}` : t.info }
 let packAt = 0
 function panelPack() {
-  const r = mine(), home = dist(heroOf(me), HILLS[me]) <= 30, c = r.inv[packAt], t = c && ITEM[c.i]
+  const r = mine(), home = atHome(r), c = r.inv[packAt], t = c && ITEM[c.i]
   const cell = (q, id, fn, on, label) => { acts[id] = fn; return `<button type="button" id="${id}" class="cell${on ? ' on' : ''}" aria-label="${label}: ${q ? ITEM[q.i].name : 'пусто'}">${q ? `<img src="${iconUrl[q.i]}" alt="">${q.n > 1 ? `<b>${q.n}</b>` : ''}` : ''}</button>` }
   const use = !c ? '' : `<div class="row pick"><div><b>${t.name}</b><span>${itemInfo(c.i)}</span></div><div class="two">${t.w ? btn('i-use', r.sel === packAt ? 'В руках' : 'Взять в руки', r.sel !== packAt, act('sel', packAt)) : t.use ? btn('i-use', c.i === 'bomb' ? 'Бросить' : 'Выпить', true, act('use', packAt)) : ''}${btn('i-box', 'В сундук', home, act('stash', packAt))}${btn('i-drop', 'Выбросить', true, act('toss', packAt))}</div></div>`
   return ['Сумка и мастерская', `<div class="cells six">${r.inv.map((q, i) => cell(q, 'v-' + i, () => { packAt = i }, i === packAt, `Ячейка ${i + 1}`)).join('')}</div>${use || '<p>Выбери ячейку с вещью. Клавиши 1–6 берут вещь в руки или применяют её.</p>'}
-<h3>Сундук замка</h3>${home ? `<div class="cells">${r.chest.map((q, i) => cell(q, 'x-' + i, act('fetch', i), false, `Сундук ${i + 1}`)).join('')}</div><p class="dim">Нажми на вещь, чтобы переложить её в сумку.</p>` : '<p>Сундук и мастерская работают рядом с твоим замком.</p>'}
+<h3>Сундук замка</h3>${home ? `<div class="cells">${r.chest.map((q, i) => cell(q, 'x-' + i, act('fetch', i), false, `Сундук ${i + 1}`)).join('')}</div><p class="dim">Нажми на вещь, чтобы переложить её в сумку.</p>` : '<p>Сундук и мастерская работают внутри замка и в городе вокруг него.</p>'}
 <h3>Рецепты</h3><div class="list">${RECIPES.filter(([id]) => ITEM[id].role === undefined || ITEM[id].role === me).map(([id, cost]) => row(ITEM[id].name, itemInfo(id), cost, btn('r-' + id, 'Сделать', home && canPay(r, cost), act('craft', id)), `<img class="pic" src="${iconUrl[id]}" alt="">`)).join('')}</div>
 <h3>Где искать</h3><div class="list">${Object.entries(ITEM).filter(([, t]) => t.mat).map(([id, t]) => row(t.name, t.info, null, `<strong class="have">${matCount(r, id)}</strong>`, `<img class="pic" src="${iconUrl[id]}" alt="">`)).join('')}</div>`]
 }
@@ -363,7 +452,7 @@ const panelRealm = j => () => {
   const r = mine(), o = W.realms[j]
   if (!o.alive || !r.alive) { setTimeout(closePanel); return ['', ''] }
   const war = W.war[me][j], ally = W.ally[me][j], rel = Math.round(W.rel[me][j]), asked = W.ask[j][me], mineAsk = W.ask[me][j]
-  const gifts = `<h3>Послать обоз</h3><div class="seg four">${RES.map(k => btn('s-' + k, `${icon(k)} 20`, r[k] >= 20, act('dip', j, 'send', k, 20), `aria-label="Послать 20: ${RNAME[k]}"`)).join('')}</div>`
+  const gifts = `<h3>Вальхалла</h3><div class="list one">${duelRow(j)}</div><h3>Послать обоз</h3><div class="seg four">${RES.map(k => btn('s-' + k, `${icon(k)} 20`, r[k] >= 20, act('dip', j, 'send', k, 20), `aria-label="Послать 20: ${RNAME[k]}"`)).join('')}</div>`
   const warRow = war ? '' : row('Объявить войну', o.ctl === 'human' && W.day < 3 ? 'Первые два дня между игроками перемирие.' : `Войско соседа: ${o.armyN}. Веди своих бойцов с собой.`, null, btn('k-war', 'Война', !(o.ctl === 'human' && W.day < 3), act('dip', j, 'war')))
   if (o.ctl === 'human') {
     const offer = (k, name, info) => row(name, asked === k ? 'Сосед уже предложил, осталось согласиться.' : mineAsk === k ? 'Ждём ответа соседа.' : info, null, btn('k-' + k, asked === k ? 'Согласиться' : 'Предложить', mineAsk !== k || asked === k, act('dip', j, k)))
@@ -372,10 +461,10 @@ const panelRealm = j => () => {
   const gift = { gold: giftCost(r, j) }, can = !war && rel >= 0
   if (o.vassal) return [ROLES[j].name, `<p>${o.lord === me ? 'Присягнул тебе и платит дань каждый день.' : 'Присягнул другому.'}</p>${gifts}`]
   return [ROLES[j].name, `<p>${war ? 'Идёт война.' : ally ? 'Вы союзники.' : rel >= 60 ? 'Тебя уважают.' : rel >= 10 ? 'Настороженный мир.' : 'Готовится к набегам.'} Отношение: ${rel} из 100.</p><div class="list">${war ? row('Заключить мир', 'Набеги прекратятся.', { gold: 60 }, btn('k-peace', 'Мир', canPay(r, { gold: 60 }), act('dip', j, 'peace')))
-    : row('Подарить золото', 'Отношение +18. Каждый новый подарок дороже.', gift, btn('k-gift', 'Подарить', canPay(r, gift) && rel < 100, act('dip', j, 'gift'))) + (!ally ? row('Союз', 'Нужно отношение 60. Набегов не будет.', { gold: 50 }, btn('k-ally', 'Союз', rel >= 60 && canPay(r, { gold: 50 }), act('dip', j, 'ally'))) : row('Принять присягу', 'Нужны отношение 90 и твой замок 3 уровня. Осколок станет твоим без боя.', { gold: 200 }, btn('k-oath', 'Присяга', rel >= 90 && r.clvl >= 3 && o.shards > 0 && canPay(r, { gold: 200 }), act('dip', j, 'oath'))))}${warRow}</div><h3>Торговля</h3>${can ? '' : '<p>Торгуют только в мире и при отношении от 0.</p>'}<div class="list">${DEALS.map(([t, c, g, a], i) => row(t, `Получишь: ${RNAME[g].toLowerCase()} ${a}`, c, btn('d-' + i, 'Обмен', can && canPay(r, c), act('dip', j, 'trade', i)))).join('')}</div>`]
+    : row('Подарить золото', 'Отношение +18. Каждый новый подарок дороже.', gift, btn('k-gift', 'Подарить', canPay(r, gift) && rel < 100, act('dip', j, 'gift'))) + (!ally ? row('Союз', 'Нужно отношение 60. Набегов не будет.', { gold: 50 }, btn('k-ally', 'Союз', rel >= 60 && canPay(r, { gold: 50 }), act('dip', j, 'ally'))) : row('Принять присягу', 'Нужны отношение 90 и твой замок 3 уровня. Осколок станет твоим без боя.', { gold: 200 }, btn('k-oath', 'Присяга', rel >= 90 && r.clvl >= 3 && o.shards > 0 && canPay(r, { gold: 200 }), act('dip', j, 'oath'))))}${warRow}</div><h3>Вальхалла</h3><div class="list one">${duelRow(j)}</div><h3>Торговля</h3>${can ? '' : '<p>Торгуют только в мире и при отношении от 0.</p>'}<div class="list">${DEALS.map(([t, c, g, a], i) => row(t, `Получишь: ${RNAME[g].toLowerCase()} ${a}`, c, btn('d-' + i, 'Обмен', can && canPay(r, c), act('dip', j, 'trade', i)))).join('')}</div>`]
 }
 const keyRow = (c, line, t) => `<div class="key"><i style="background:${c};border-color:${line}"></i>${t}</div>`
-const panelMap = () => ['Карта', `<div class="chart"><div class="side"><b>Карта</b><p>Нажми на любое место, чтобы поставить метку. Её увидишь ты и твои союзники.</p>${W.realms.map(r => keyRow(TEAM[ownerOf(r.i)] || '#2a2440', '#fff7ee', r.name || ROLES[r.i].name)).join('')}${keyRow('#ffd34d', '#390819', 'Ты')}${keyRow('#ffffff', '#390819', 'Твои бойцы')}${keyRow('#ff4a3a', '#390819', 'Враги рядом с тобой')}${keyRow('#7a1030', '#ff5a4a', 'Босс')}${keyRow('#15101f', '#62d5ff', 'Вход в пещеру')}</div><canvas id="bigmap" width="1240" height="1240" role="img" aria-label="Карта всего мира"></canvas></div>`]
+const panelMap = () => ['Карта', `<div class="chart"><div class="side"><b>Карта</b><p>Нажми на любое место, чтобы поставить метку. Её увидишь ты и твои союзники.</p>${W.realms.map(r => keyRow(TEAM[ownerOf(r.i)] || '#2a2440', '#fff7ee', r.name || ROLES[r.i].name)).join('')}${keyRow('#ffd34d', '#390819', 'Ты')}${keyRow('#ffffff', '#390819', 'Твои бойцы')}${keyRow('#ff4a3a', '#390819', 'Враги рядом с тобой')}${keyRow('#7a1030', '#ff5a4a', 'Босс')}${keyRow('#15101f', '#62d5ff', 'Вход в пещеру')}${keyRow('transparent', TEAM[me], 'Стены')}</div><canvas id="bigmap" width="1240" height="1240" role="img" aria-label="Карта всего мира"></canvas></div>`]
 panelMap.wide = 'mapbox'
 
 function showEnd(win) {
@@ -391,7 +480,7 @@ const softNote = () => gfx.soft ? '<p class="warn">Браузер рисует �
 const settingsHtml = () => `<h3>Графика</h3>${softNote()}<div class="seg four">${[['auto', 'Авто'], ['0', 'Низкая'], ['1', 'Средняя'], ['2', 'Высокая']].map(([m, t]) => btn('g-' + m, t, true, () => { SET.gfx = m; keepSet(); applyGfx() }, `aria-pressed="${SET.gfx === m}"`)).join('')}</div>
 <h3>Звук</h3>${slider('sfx', 'Звуки', 1)}${slider('music', 'Музыка', 1)}
 <h3>Управление</h3>${slider('sens', 'Чувствительность камеры', 2.5)}<div class="seg">${btn('g-shake', SET.shake ? 'Тряска камеры: да' : 'Тряска камеры: нет', true, () => { SET.shake = !SET.shake; keepSet() }, `aria-pressed="${SET.shake}"`)}</div>`
-const HELP = `<h3>Клавиши</h3><p class="keys"><b>WASD</b> идти, <b>мышь</b> смотреть, <b>ЛКМ</b> или <b>Q</b> удар, <b>Пробел</b> особый приём, <b>E</b> рубить, добывать, строить, <b>H</b> сесть на зверя или слезть, <b>1–6</b> ячейки, <b>I</b> сумка и мастерская, <b>M</b> карта, <b>T</b> метка, <b>F</b> войско, <b>N</b> соседи.</p><p>На телефоне левая половина экрана ходит, правая вращает камеру.</p>`
+const HELP = `<h3>Клавиши</h3><p class="keys"><b>WASD</b> идти, <b>мышь</b> смотреть, <b>ЛКМ</b> или <b>Q</b> удар, <b>Пробел</b> особый приём, <b>E</b> рубить, добывать, строить, <b>H</b> сесть на зверя или слезть, <b>1–6</b> ячейки, <b>I</b> сумка и мастерская, <b>M</b> карта, <b>T</b> метка, <b>F</b> войско, <b>N</b> соседи и дуэли, <b>C</b> дела замка, если ты в своём городе.</p><p>На телефоне левая половина экрана ходит, правая вращает камеру.</p>`
 function panelPause() {
   const solo = net.role === 'solo'
   return ['Меню', `${solo ? '' : `<p>${net.role === 'host' ? `Ссылка для друзей: <b class="sel">${roomLink()}</b>` : 'Ты в комнате друга.'} В совместной игре время не останавливается.</p>${net.role === 'host' ? btn('p-copy', copied ? 'Скопировано' : 'Скопировать ссылку', true, copyLink) : ''}`}${settingsHtml()}${HELP}<div class="list">${row('Выйти в главное меню', solo ? 'Днём игра сохранится сейчас, ночью останется сохранение с утра.' : net.role === 'host' ? 'Игра закроется у всех.' : 'Замком займётся компьютер. По той же ссылке можно вернуться.', null, btn('p-exit', 'Выйти', true, toMenu))}</div>`]
@@ -495,11 +584,11 @@ function lock() { try { const p = $('view').requestPointerLock?.(); p?.catch?.((
 const toggle = fn => { if (panelFn === fn) closePanel(); else if (!panelFn) openPanel(fn) }
 function bind() {
   const KEYS = { KeyE: use, Enter: use, Space: pressSpecial, KeyF: () => send('mode'), KeyH: () => send('ride'), KeyT: pingHere }
-  const WIN = { KeyI: panelPack, Tab: panelPack, KeyM: panelMap, KeyN: panelRealms }
+  const WIN = { KeyI: panelPack, Tab: panelPack, KeyM: panelMap, KeyN: panelRealms, KeyC: panelCastle }
   addEventListener('keydown', e => {
     if (!running || e.target.tagName === 'INPUT') return
     if (e.code === 'Escape') { if (panelFn) closePanel(); else openPanel(panelPause); return }
-    if (WIN[e.code] && !e.repeat && !over && mine().alive) { if (e.code === 'Tab' && panelFn && panelFn !== panelPack) return; e.preventDefault(); return toggle(WIN[e.code]) }
+    if (WIN[e.code] && !e.repeat && !over && mine().alive) { if (e.code === 'Tab' && panelFn && panelFn !== panelPack) return; e.preventDefault(); if (e.code === 'KeyC' && panelFn !== panelCastle && !atHome(mine())) return toast('До замка далеко, вернись в свой город'); return toggle(WIN[e.code]) }
     if (panelFn) return
     if (e.code in spinKeys) { spinKeys[e.code] = 1; e.preventDefault() }
     else if (KEYMAP[e.code]) { keys.add(e.code); readKeys(); e.preventDefault() }
@@ -637,7 +726,15 @@ function menuWorld() {
   clearViews(); initNature(); mapImg = null; firstFrame = true
 }
 
-let last = 0, hudT = 0
+let last = 0, hudT = 0, wasZone = 0
+function veil() {
+  const z = running ? zoneOf(heroOf(focusRealm())) : 0, f = $('fade')
+  if (z === wasZone) return
+  wasZone = z
+  f.className = ''
+  void f.offsetWidth
+  f.className = 'go'
+}
 function frame(ms) {
   requestAnimationFrame(frame)
   const raw = (ms - last) / 1000 || 0, dt = Math.min(0.1, raw)
@@ -651,6 +748,7 @@ function frame(ms) {
   }
   if (!running && panelFn === null && gfx.level === undefined) return
   adapt(raw)
+  veil()
   render(dt, ms / 1000)
   drawFloats(dt)
   music()

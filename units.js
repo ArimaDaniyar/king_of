@@ -222,6 +222,51 @@ const UNIT_KIT = {
     }
     add(boulder(2).scale(0.17, 0.12, 0.17).translate(-0.33, 1.5, 0), '#8d8a88', B.armR, 0.9); for (let i = 0; i < 3; i++) add(lathe([[0, 0.17], [0.03, 0.02], [0.03, 0]], 8).rotateZ(0.5).translate(-0.3 - i * 0.05, 1.58 - i * 0.02, -0.06 + i * 0.06), '#f5eed8', B.armR)
   },
+  cleric(add) {
+    const w = '#f1ead8', g = '#f0c040'
+    human(add, { tunic: w, torso: w, sleeve: w, cuff: g, cuffMetal: 1, pants: '#8a7a62', boots: '#5a3a22', hair: '#8a6a3a', belt: '#b3182f' })
+    add(lathe([[0.3, 0.08], [0.27, 0.45], [0.19, 0.98]], 26).scale(1.05, 1, 0.88), w, B.hips); add(torus(0.296, 0.02, TAU, 28).rotateX(Math.PI / 2).scale(1.05, 1, 0.88).translate(0, 0.11, 0), g, B.hips, 1)
+    add(rbox(0.13, 0.8, 0.02, 0.01).rotateX(-0.1).translate(0, 0.56, 0.235), '#b3182f', B.hips); add(rbox(0.03, 0.2, 0.02, 0.005).translate(0, 1.27, 0.165), g, B.chest, 1); add(rbox(0.12, 0.03, 0.02, 0.005).translate(0, 1.3, 0.165), g, B.chest, 1)
+    add(lathe([[0.19, 1.5], [0.17, 1.66], [0.16, 1.79], [0.09, 1.89], [0, 1.94]], 20).scale(1, 1, 1.06).translate(0, 0, -0.055), w, B.head); add(torus(0.16, 0.013, TAU, 22).rotateX(Math.PI / 2).translate(0, 1.79, -0.03), g, B.head, 1)
+    for (const s of [-1, 1]) add(lathe([[0.05, 0], [0.07, -0.12], [0.13, -0.27]], 14).translate(s * 0.29, 1.15, 0), w, B[s < 0 ? 'foreR' : 'foreL'])
+    const [x, y] = HAND
+    add(rod(V(x, y - 0.82, 0), V(x, y + 0.8, 0), 0.02, 0.022, 8), '#8a5a34', B.foreR); add(ball(0.08, 0.08, 0.08, 14).translate(x, y + 0.93, 0), '#ffe27a', B.foreR, 0, 2.6); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; add(rod(V(x + Math.cos(a) * 0.11, y + 0.93 + Math.sin(a) * 0.11, 0), V(x + Math.cos(a) * 0.19, y + 0.93 + Math.sin(a) * 0.19, 0), 0.018, 0.006, 6), g, B.foreR, 1) }
+  },
+  golem(add) {
+    const s1 = '#8f8fb4', s2 = '#a6a6cc', s3 = '#6d6b94', glow = '#6fe0ff', rk = (i, x, y, z, a, b, c, col, bone) => add(boulder(i, 2).scale(a, b, c).translate(x, y, z), col, bone)
+    rk(3, 0, 1.22, 0, 0.42, 0.38, 0.32, s1, B.chest); rk(6, 0, 0.92, 0, 0.27, 0.2, 0.24, s3, B.hips); rk(8, 0, 1.5, -0.06, 0.34, 0.16, 0.24, s2, B.chest); rk(9, 0, 1.68, 0.07, 0.16, 0.16, 0.17, s2, B.head)
+    add(ball(0.12, 0.14, 0.05, 14).translate(0, 1.24, 0.3), glow, B.chest, 0, 2.6); add(torus(0.17, 0.025, TAU, 22).translate(0, 1.24, 0.3), '#e8c14a', B.chest, 1)
+    for (const s of [-1, 1]) {
+      const A = s < 0 ? 'R' : 'L'
+      add(ball(0.035, 0.022, 0.02, 9).translate(s * 0.06, 1.69, 0.22), glow, B.head, 0, 5)
+      rk(10 + s, s * 0.42, 1.42, 0, 0.22, 0.2, 0.22, s2, B['arm' + A]); rk(12, s * 0.45, 1.18, 0, 0.15, 0.2, 0.15, s1, B['arm' + A]); rk(5, s * 0.45, 0.94, 0.03, 0.17, 0.22, 0.17, s3, B['fore' + A]); rk(7, s * 0.45, 0.68, 0.06, 0.23, 0.2, 0.23, s2, B['fore' + A])
+      add(rbox(0.05, 0.16, 0.02, 0.008).translate(s * 0.45, 0.95, 0.2), glow, B['fore' + A], 0, 2.4); add(rbox(0.12, 0.03, 0.02, 0.008).translate(s * 0.42, 1.44, 0.22), glow, B['arm' + A], 0, 2.4)
+      rk(2, s * 0.17, 0.68, 0, 0.17, 0.25, 0.18, s1, B['leg' + A]); rk(11, s * 0.18, 0.32, 0.01, 0.16, 0.24, 0.17, s3, B['shin' + A]); rk(13, s * 0.18, 0.09, 0.06, 0.2, 0.11, 0.24, s2, B['shin' + A])
+    }
+    for (let i = 0; i < 5; i++) add(crystalGeo(0.05, 0.3 - Math.abs(i - 2) * 0.05).rotateX(-0.7).translate((i - 2) * 0.12, 1.54, -0.2), i % 2 ? '#b07dff' : glow, B.chest, 0.2, 1.4)
+  },
+  spirit(add) {
+    const flame = (x, y, z, r, h, c, bone, k) => add(lathe([[0, -r * 0.4], [r * 0.8, 0], [r, h * 0.22], [r * 0.55, h * 0.6], [0, h]], 12).translate(x, y, z), c, bone, 0, k)
+    flame(0, 0.86, 0, 0.27, 0.85, '#ff5a14', B.chest, 1.5); flame(0, 0.96, 0.05, 0.17, 0.6, '#ffc23a', B.chest, 2.6); add(lathe([[0, 0.2], [0.08, 0.45], [0.17, 0.75], [0.2, 0.95]], 14), '#ff7a1a', B.hips, 0, 1.5); add(ball(0.17, 0.18, 0.17, 18).translate(0, 1.62, 0), '#ffa02a', B.head, 0, 1.8)
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; flame(Math.sin(a) * 0.1, 1.7, Math.cos(a) * 0.09 - 0.02, 0.07, 0.34 + (i % 2) * 0.12, i % 2 ? '#ff6a1a' : '#ffb02a', B.head, 1.9) }
+    for (const s of [-1, 1]) { const A = s < 0 ? 'R' : 'L'; add(ball(0.035, 0.05, 0.02, 9).translate(s * 0.06, 1.64, 0.155), '#fff6c8', B.head, 0, 5); add(rod(V(s * 0.22, 1.38, 0), V(s * 0.3, 1.12, 0), 0.08, 0.055, 9), '#ff6a1a', B['arm' + A], 0, 1.5); add(rod(V(s * 0.3, 1.12, 0), V(s * 0.32, 0.9, 0.05), 0.06, 0.05, 9), '#ff9a2a', B['fore' + A], 0, 1.7); flame(s * 0.32, 0.8, 0.07, 0.085, 0.3, '#ffd23a', B['fore' + A], 2.8) }
+    add(torus(0.36, 0.016, TAU, 28).rotateX(1.3).translate(0, 1.12, 0), '#e8c14a', B.chest, 1); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; add(ball(0.035, 0.05, 0.02, 7).translate(Math.sin(a) * 0.36, 1.12, Math.cos(a) * 0.35), '#6fe0ff', B.chest, 0, 3) }
+  },
+  troll(add) {
+    const s1 = '#5c6b52', s2 = '#70805f', s3 = '#434f3c', moss = '#5d8a3a'
+    add(ball(0.3, 0.38, 0.25, 22).rotateX(0.2).translate(0, 1.2, -0.03), s1, spine); add(ball(0.27, 0.27, 0.26, 20).translate(0, 0.96, 0.06), s2, B.hips); add(ball(0.26, 0.17, 0.2, 16).translate(0, 1.46, -0.08), s3, B.chest)
+    add(ball(0.13, 0.17, 0.15, 18).translate(0, 1.62, 0.13), s2, B.head); add(ball(0.12, 0.08, 0.1, 14).translate(0, 1.5, 0.19), s1, B.head); add(ball(0.045, 0.1, 0.075, 12).rotateX(-0.3).translate(0, 1.58, 0.29), s2, B.head); add(ball(0.13, 0.03, 0.05, 12).translate(0, 1.685, 0.23), s3, B.head)
+    for (let i = 0; i < 9; i++) add(rod(V((i - 4) * 0.025, 1.78, 0.1 - Math.abs(i - 4) * 0.01), V((i - 4) * 0.07, 1.98 - Math.abs(i - 4) * 0.03, -0.08), 0.03, 0.008, 6), i % 2 ? '#8a3a1c' : '#a84a20', B.head)
+    for (const s of [-1, 1]) {
+      const A = s < 0 ? 'R' : 'L'
+      add(ball(0.024, 0.02, 0.014, 9).translate(s * 0.058, 1.64, 0.262), '#ffe05a', B.head, 0, 1.6); add(lathe([[0.022, 0.16], [0.032, 0.02], [0, 0]], 8).rotateX(0.2).translate(s * 0.07, 1.5, 0.27), '#f0e6cf', B.head); add(lathe([[0, 0.36], [0.05, 0.14], [0.05, 0], [0, 0]], 8).rotateZ(-s * 1.15).translate(s * 0.12, 1.62, 0.08), s2, B.head)
+      add(ball(0.17, 0.17, 0.17, 16).translate(s * 0.31, 1.4, -0.03), s2, B['arm' + A]); add(rod(V(s * 0.33, 1.4, -0.02), V(s * 0.41, 1.1, 0), 0.13, 0.095, 12), s1, B['arm' + A]); add(rod(V(s * 0.41, 1.1, 0), V(s * 0.43, 0.68, 0.06), 0.1, 0.12, 12), s2, B['fore' + A]); add(ball(0.13, 0.14, 0.13, 13).translate(s * 0.43, 0.56, 0.08), s3, B['fore' + A])
+      add(torus(0.115, 0.03, TAU, 14).rotateX(Math.PI / 2).translate(s * 0.425, 0.76, 0.05), '#6d5a3a', B['fore' + A]); add(rod(V(s * 0.14, 0.88, 0), V(s * 0.17, 0.48, 0.03), 0.15, 0.1, 12), s1, B['leg' + A]); add(rod(V(s * 0.17, 0.48, 0.03), V(s * 0.16, 0.12, 0), 0.1, 0.09, 12), s2, B['shin' + A]); add(ball(0.12, 0.07, 0.19, 12).translate(s * 0.16, 0.06, 0.07), s3, B['shin' + A])
+    }
+    add(lathe([[0.26, 0.98], [0.31, 0.72], [0.28, 0.58]], 18), '#7a5230', B.hips); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; add(ball(0.07, 0.1, 0.05, 7).translate(Math.sin(a) * 0.28, 0.58, Math.cos(a) * 0.28), '#5a3a20', B.hips) }
+    for (let i = 0; i < 11; i++) { const a = i * 2.4; add(ball(0.09, 0.05, 0.08, 7).translate(Math.sin(a) * 0.2, 1.5 - (i % 3) * 0.07, -0.14 + Math.cos(a) * 0.08), i % 3 ? moss : '#7aa84a', B.chest) }
+    add(rod(V(-0.43, 0.56, -0.25), V(-0.43, 0.56, 0.95), 0.05, 0.13, 11), '#5e3b20', B.foreR); for (let i = 0; i < 4; i++) add(rod(V(-0.43, 0.56, 0.5 + i * 0.13), V(-0.43 + Math.cos(i * 1.7) * 0.24, 0.56 + Math.sin(i * 1.7) * 0.24, 0.62 + i * 0.13), 0.045, 0.012, 7), '#7a5230', B.foreR)
+  },
   faceless(add) {
     UNIT_KIT.shade(add)
     capeOn(add, '#1a1030', '#4a1a6a', '#7a3cff'); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, h = i % 3 === 1 ? 0.08 : 0.26; add(lathe([[0, h], [0.03, h * 0.4], [0.035, 0]], 8).scale(1, 1, 0.4).translate(0, 1.84, 0.17).rotateY(a), '#d8a52c', B.head, 1, 0.1) }
@@ -277,6 +322,24 @@ const QUAD_KIT = {
     for (const s of [-1, 1]) { add(lathe([[0, 0.17], [0.04, 0.06], [0.035, 0]], 8).translate(s * 0.07, 1.99, 0.9), c, Q.head); add(ball(0.025).translate(s * 0.115, 1.88, 1.02), '#120a06', Q.head); add(torus(0.115, 0.014).rotateX(1.1).translate(0, 1.76, 1.2), '#5a3218', Q.head) }
     for (let i = 0; i < 9; i++) { const t = i / 8; add(ball(0.05, 0.16, 0.1, 10).translate(0.03, mix(1.5, 2.04, t), mix(0.5, 0.82, t)), d, t > 0.8 ? Q.head : Q.neck) }
     add(lathe([[0, -0.85], [0.1, -0.55], [0.09, -0.15], [0.03, 0.02]], 12).rotateX(0.25).translate(0, 1.36, -0.78), d, Q.tail); quadLegs(add, c, '#4a2e1c', '#1c1410'); saddle(add, '#b3182f', '#ffcf4a')
+  },
+  knight(add) {
+    const c = '#d9d3c8', st = '#c3cbd4', red = '#b3182f', g = '#e8b83a', bd = Q.body
+    QUAD_KIT.horse((geo, col, ...r) => add(geo, col === '#8a5530' ? c : col === '#4a2e1c' ? '#a59c8e' : col === '#2a1a12' ? '#7d7467' : col, ...r))
+    add(lathe([[0.47, -0.62], [0.44, -0.2], [0.36, 0.14]], 24).scale(0.84, 1, 1.95).translate(0, 1.32, -0.04), red, bd); add(torus(0.47, 0.018, TAU, 34).rotateX(Math.PI / 2).scale(0.84, 1, 1.95).translate(0, 0.71, -0.04), g, bd, 1)
+    add(ball(0.12, 0.09, 0.2, 14).rotateX(0.7).translate(0, 1.93, 1.12), st, Q.head, 1); add(lathe([[0, 0.3], [0.03, 0.05], [0.035, 0]], 8).rotateX(0.7).translate(0, 2.02, 1.12), g, Q.head, 1); add(rod(V(0, 1.42, 0.68), V(0, 1.84, 0.84), 0.27, 0.17, 14), st, Q.neck, 1)
+    add(lathe([[0, 1.46], [0.17, 1.47], [0.18, 1.6], [0.165, 1.72], [0.2, 1.9], [0.19, 2], [0.08, 2.1], [0, 2.12]], 20).scale(1.1, 1, 0.8).translate(0, 0, -0.06), st, bd, 1); add(lathe([[0.22, 1.42], [0.2, 1.62], [0.17, 1.72]], 20).scale(1.1, 1, 0.9).translate(0, 0, -0.06), red, bd)
+    add(ball(0.145, 0.17, 0.155, 18).translate(0, 2.25, -0.05), st, bd, 1); add(rbox(0.2, 0.03, 0.06, 0.01).translate(0, 2.27, 0.085), '#15100e', bd); add(lathe([[0.15, 0], [0.12, 0.14], [0.03, 0.24], [0, 0.25]], 18).translate(0, 2.28, -0.05), st, bd, 1); for (let i = 0; i < 7; i++) add(ball(0.035, 0.09, 0.07, 7).translate(0, 2.56 - i * 0.045, -0.06 - i * 0.055), i % 2 ? '#e0344a' : red, bd)
+    for (const s of [-1, 1]) { add(ball(0.12, 0.09, 0.12, 14).translate(s * 0.25, 1.99, -0.06), st, bd, 1); add(rod(V(s * 0.25, 1.97, -0.05), V(s * 0.34, 1.7, 0.03), 0.075, 0.06, 10), st, bd, 0.8); add(rod(V(s * 0.17, 1.52, 0), V(s * 0.38, 1.38, 0.28), 0.11, 0.085, 11), st, bd, 0.9); add(rod(V(s * 0.38, 1.38, 0.28), V(s * 0.4, 0.98, 0.2), 0.08, 0.06, 10), st, bd, 1); add(ball(0.065, 0.055, 0.13, 10).translate(s * 0.4, 0.93, 0.26), '#8d949c', bd, 1) }
+    add(rod(V(-0.34, 1.7, 0.03), V(-0.36, 1.66, 0.3), 0.06, 0.05, 9), st, bd, 0.8); add(rod(V(0.34, 1.7, 0.03), V(0.3, 1.6, 0.3), 0.06, 0.05, 9), st, bd, 0.8)
+    add(rod(V(-0.37, 1.58, -0.65), V(-0.33, 1.86, 2.3), 0.035, 0.02, 9), '#f0e6cf', bd); add(lathe([[0.05, 0], [0.14, 0.02], [0.06, 0.26]], 14).rotateX(Math.PI / 2 - 0.1).translate(-0.36, 1.68, 0.42), g, bd, 1); add(lathe([[0.045, 0], [0, 0.26]], 8).rotateX(Math.PI / 2 - 0.1).translate(-0.33, 1.86, 2.28), st, bd, 1)
+    add(new THREE.PlaneGeometry(0.02, 0.26, 1, 1).rotateY(Math.PI / 2).scale(1, 1, 24).translate(-0.335, 1.68, 1.9), red, bd); add(lathe([[0, 0.05], [0.16, 0.04], [0.24, 0], [0.2, -0.24], [0, -0.42]], 18).scale(1, 1, 0.3).rotateY(0.9).translate(0.42, 1.72, 0.2), red, bd, 0.2); add(ball(0.07, 0.07, 0.05, 10).translate(0.47, 1.68, 0.24), g, bd, 1)
+  },
+  warwolf(add) {
+    QUAD_KIT.wolf((geo, col, bone, m = 0, k = 0) => add(geo, { '#6d6f78': '#4a3a34', '#a7a9ad': '#8a7058', '#3c3e46': '#251c1a', '#ffd23a': '#ff5a2a' }[col] || col, bone, m, k))
+    add(torus(0.24, 0.055, TAU, 22).rotateX(1).translate(0, 1.42, 0.66), '#6b4526', Q.neck); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; add(lathe([[0, 0.15], [0.032, 0]], 7).rotateX(Math.PI / 2).rotateY(a).translate(Math.sin(a) * 0.27, 1.42 - Math.cos(a) * 0.12, 0.66 + Math.cos(a) * 0.2), '#c3cbd4', Q.neck, 1) }
+    add(ball(0.3, 0.2, 0.46, 18).translate(0, 1.27, -0.06), '#6d6a66', Q.body, 0.8); add(torus(0.3, 0.04, TAU, 20).translate(0, 1.13, 0.12), '#5a3a20', Q.body); add(torus(0.29, 0.04, TAU, 20).translate(0, 1.13, -0.3), '#5a3a20', Q.body)
+    for (let i = 0; i < 5; i++) add(lathe([[0, 0.24], [0.05, 0.04], [0.05, 0]], 7).rotateX(-0.4).translate(0, 1.44, 0.28 - i * 0.17), '#e6dcc2', Q.body); for (const s of [-1, 1]) add(ball(0.13, 0.2, 0.17, 12).translate(s * 0.23, 1.14, 0.44), '#b8561a', Q.body)
   },
   griffin(add) {
     const c = '#c9a062', w = '#efe8da', b = '#7a5a3a'
@@ -374,8 +437,8 @@ function makeItem(id) {
 
 const HEROES = ['king', 'mage', 'ogre']
 const LOOK = {
-  king: 1.14, mage: 1.12, ogre: 1.5, soldier0: 1.05, soldier1: 1.08, soldier2: 1.12, archer0: 1.05, archer1: 1.03, archer2: 0.95, worker: 1.02, rebel: 1.05, shade: 1.08, brute: 1.8, lord: 2.7, warden: 2.3, faceless: 2.5,
-  horse: 1.12, griffin: 1.12, boar: 1.02, wolf: 0.72, spider: 1, queen: 3.4
+  king: 1.14, mage: 1.12, ogre: 1.5, soldier0: 1.05, soldier1: 1.08, soldier2: 1.12, archer0: 1.05, archer1: 1.03, archer2: 0.95, worker: 1.02, rebel: 1.05, cleric: 1.05, golem: 1.55, spirit: 1.1, troll: 1.95, shade: 1.08, brute: 1.8, lord: 2.7, warden: 2.3, faceless: 2.5,
+  horse: 1.12, griffin: 1.12, boar: 1.02, knight: 1.12, warwolf: 0.92, wolf: 0.72, spider: 1, queen: 3.4
 }
 function lookOf(k, team, sub) {
   if (k === 'hero') return HEROES[sub]
@@ -418,7 +481,8 @@ function poseQuad(o, now, dt) {
   R.head.rotation.x = Math.sin(now * 1.1 + o.phase) * 0.05 - atk * 0.4
   R.tail.rotation.set(-0.25 * r, Math.sin(now * 2 + o.phase) * 0.22, 0)
   const f = r * fast
-  for (const s of ['r', 'l']) { const q = s === 'r' ? 1 : -1; R['w' + s].rotation.z = q * mix(-1.0, Math.sin(now * 7) * 0.55, f); R['w' + s].rotation.y = q * mix(0.95, 0, f); R['w' + s + '2'].rotation.z = q * mix(0.5, Math.sin(now * 7 - 0.9) * 0.5, f); R['w' + s + '2'].rotation.y = q * mix(0.55, 0, f) }
+  const up = o.laden ? -0.12 : -1.0, back = o.laden ? 1.2 : 0.95
+  for (const s of ['r', 'l']) { const q = s === 'r' ? 1 : -1; R['w' + s].rotation.z = q * mix(up, Math.sin(now * 7) * 0.55, f); R['w' + s].rotation.y = q * mix(back, 0, f); R['w' + s + '2'].rotation.z = q * mix(o.laden ? 0.2 : 0.5, Math.sin(now * 7 - 0.9) * 0.5, f); R['w' + s + '2'].rotation.y = q * mix(0.55, 0, f) }
 }
 function poseSpider(o, now) {
   const { R } = o, w = o.walk * 1.6, atk = o.swing > 0 ? Math.sin((1 - o.swing) * Math.PI) : 0
@@ -434,7 +498,7 @@ function poseHuman(u, now, dt) {
   R.hips.rotation.set(0.1 * r, s * 0.12 * r, 0)
   R.chest.rotation.set(0.1 * r + br, -s * 0.2 * r, 0)
   R.head.rotation.set(-0.12 * r - br, s * 0.08 * r, 0)
-  R.legR.rotation.x = -s * 0.85 * r - 0.1 * r; R.legL.rotation.x = s * 0.85 * r - 0.1 * r
+  R.legR.rotation.set(-s * 0.85 * r - 0.1 * r, 0, 0); R.legL.rotation.set(s * 0.85 * r - 0.1 * r, 0, 0)
   R.shinR.rotation.x = 0.05 + (0.15 + Math.max(0, c) * 1.25) * r; R.shinL.rotation.x = 0.05 + (0.15 + Math.max(0, -c) * 1.25) * r
   R.armR.rotation.set(s * 0.65 * r + br, 0, -0.1); R.armL.rotation.set(-s * 0.65 * r + br, 0, 0.1)
   R.foreR.rotation.x = -0.25 - 0.7 * r; R.foreL.rotation.x = -0.25 - 0.75 * r
@@ -448,6 +512,7 @@ function poseHuman(u, now, dt) {
     if (u.swing > 0) { R.armL.rotation.set(-1.45, 0, 0.1); R.foreL.rotation.x = -0.12; R.armR.rotation.set(-1.4, 0.2, -0.5); R.foreR.rotation.x = -1.6 + q * 0.8; R.chest.rotation.y = 0.35 }
     return
   }
+  if (u.look === 'spirit') { R.legR.rotation.x = R.legL.rotation.x = 0; R.hips.rotation.x = 0.25 * r; R.armR.rotation.set(-0.9 - q * (1 - q) * 5, 0, -0.35); R.armL.rotation.set(-0.7 + Math.sin(now * 3 + u.phase) * 0.15, 0, 0.35); R.foreR.rotation.x = R.foreL.rotation.x = -0.5; return }
   if (u.look === 'shade') { R.armR.rotation.x = -1.1 - q * (1 - q) * 5; R.armL.rotation.x = -1.1 - q * (1 - q) * 4; R.foreR.rotation.x = R.foreL.rotation.x = -0.4; return }
   if (u.cast) { if (u.swing > 0) { const k = Math.sin(q * Math.PI); R.armR.rotation.set(-1.5 * k - 0.3, 0, 0.15); R.foreR.rotation.x = -0.4 + k * 0.3; R.armL.rotation.x = -1.2 * k; R.chest.rotation.y = -0.35 * k } else { R.armR.rotation.x -= 0.35; R.foreR.rotation.x = -0.95 } return }
   if (u.swing <= 0) return
@@ -458,7 +523,7 @@ function poseHuman(u, now, dt) {
     const a = q < 0.35 ? mix(-0.6, -2.7, smooth(0, 0.35, q)) : mix(-2.7, -0.35, smooth(0.35, 0.62, q))
     R.armR.rotation.set(a, 0, 0.12); R.foreR.rotation.x = -0.35
     R.chest.rotation.x += q < 0.35 ? -0.12 : 0.22 * (1 - q)
-    if (u.look === 'worker' || u.look === 'ogre' || u.look === 'lord' || u.look === 'warden' || u.look === 'brute') { R.armL.rotation.set(a, 0, -0.35); R.foreL.rotation.x = -0.35 }
+    if (u.look === 'worker' || u.look === 'ogre' || u.look === 'lord' || u.look === 'warden' || u.look === 'brute' || u.look === 'troll' || u.look === 'golem') { R.armL.rotation.set(a, 0, -0.35); R.foreL.rotation.x = -0.35 }
   }
 }
 function pose(o, now, dt) {

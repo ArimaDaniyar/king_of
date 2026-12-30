@@ -1,9 +1,16 @@
-const DAY = 140, NIGHT = 0.7
+const DAY = 240, NIGHT = 0.8
 const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима']
 const RES = ['gold', 'wood', 'stone', 'food']
 const GAIN = { tree: { res: 'wood', hit: 2, end: 4, act: 'Рубить' }, rock: { res: 'stone', hit: 2, end: 4, act: 'Добывать камень' }, bush: { res: 'food', hit: 2, end: 3, act: 'Собрать ягоды' } }
 const CASTLE_HP = [0, 900, 1400, 2200]
-const PACE = 80 / DAY
+const WALLS = [
+  null,
+  { names: ['Частокол', 'Рунная ограда', 'Кольевой тын'], hp: 240, cost: { wood: 70 }, info: 'Держит теней у ворот. Свои проходят, чужие нет.' },
+  { names: ['Каменная стена', 'Лунная стена', 'Валунная стена'], hp: 520, cost: { stone: 110, wood: 40, gold: 40 }, info: 'Вдвое крепче. На стене стоят стрелки.', gun: 6 },
+  { names: ['Крепостная стена', 'Звёздный бастион', 'Клыкастый вал'], hp: 1000, cost: { stone: 230, gold: 130 }, info: 'Самая крепкая. Башни у ворот, стрелки бьют сильнее.', gun: 11 }
+]
+const LAND_COST = [{ gold: 60, wood: 50 }, { gold: 130, wood: 90, stone: 40 }, { gold: 240, wood: 150, stone: 110 }]
+const PACE = 100 / DAY
 
 const ROLES = [
   {
@@ -24,10 +31,10 @@ const ROLES = [
 ]
 const CHAPTERS = [
   { name: 'Глава 1. Холм', goal: 'Построй ферму и дома', done: r => has(r, 'farm') && has(r, 'house') },
-  { name: 'Глава 2. Первая ночь', goal: 'Доживи до второго дня', done: () => W.day > 1 },
+  { name: 'Глава 2. Первая ночь', goal: 'Доживи до второго дня. Стены вокруг города задержат теней', done: () => W.day > 1 },
   { name: 'Глава 3. Мастерская', goal: 'Сделай любой предмет в инвентаре', done: r => r.crafted > 0 },
   { name: 'Глава 4. Дружина', goal: 'Построй казарму и найми троих бойцов', done: r => r.hired >= 3 },
-  { name: 'Глава 5. Под озером', goal: 'Спустись в пещеру у озера и добудь кристалл', done: r => r.crystals > 0 },
+  { name: 'Глава 5. Под озером', goal: 'Спустись в пещеру у озера, добудь кристалл и поищи сундуки', done: r => r.crystals > 0 },
   { name: 'Глава 6. Хозяева ночи', goal: 'Одолей ночного босса. Он приходит каждую пятую ночь', done: r => r.bosses > 0 },
   { name: 'Глава 7. Осколки', goal: 'Собери три осколка Короны: возьми или подчини чужие замки', done: r => r.shards >= 3 },
   { name: 'Глава 8. Безликий Король', goal: 'Иди к Разлому в центре карты и победи Безликого Короля', done: () => false }
@@ -47,14 +54,27 @@ const BUILD = {
   barracks: { name: 'Казарма', info: 'Место для 5 бойцов.', cost: { wood: 40, stone: 20 }, work: 0 },
   tower: { name: 'Башня', info: 'Стреляет по врагам.', cost: { wood: 20, stone: 25 }, work: 0 }
 }
+const ROSTER = [['soldier', 'archer', 'knight', 'cleric'], ['soldier', 'archer', 'golem', 'spirit'], ['soldier', 'archer', 'warwolf', 'troll']]
 const TROOPS = {
-  soldier: { names: ['Мечник', 'Страж рун', 'Громила'], info: 'Крепкий, бьётся вплотную.', cost: { gold: 15, food: 10 } },
-  archer: { names: ['Лучник', 'Чародей', 'Метатель'], info: 'Хрупкий, бьёт издалека.', cost: { gold: 18, wood: 10 } }
+  soldier: { names: ['Мечник', 'Страж рун', 'Громила'], info: ['Крепкий, держит строй.', 'Крепкий, бьётся вплотную.', 'Бьёт сильнее чужих мечников.'], cost: { gold: 15, food: 10 }, lvl: 1, size: 1 },
+  archer: { names: ['Лучник', 'Чародей', 'Метатель'], info: ['Хрупкий, бьёт издалека.', 'Бьёт издалека и замедляет.', 'Бросает камни, постройкам достаётся вдвое.'], cost: { gold: 18, wood: 10 }, lvl: 1, size: 1 },
+  knight: { names: ['Конный рыцарь'], info: ['Быстрый. Первый удар с разгона вдвое сильнее.'], cost: { gold: 45, food: 25 }, lvl: 2, size: 2 },
+  cleric: { names: ['Лекарь'], info: ['Лечит тебя и бойцов рядом.'], cost: { gold: 40, food: 15 }, lvl: 3, size: 1 },
+  golem: { names: ['', 'Рунный голем'], info: ['', 'Медленный и очень крепкий, бьёт сразу нескольких.'], cost: { stone: 45, gold: 25 }, lvl: 2, size: 2 },
+  spirit: { names: ['', 'Огненный дух'], info: ['', 'Летает над стенами и поджигает.'], cost: { gold: 40, wood: 25 }, lvl: 3, size: 1 },
+  warwolf: { names: ['', '', 'Боевой волк'], info: ['', '', 'Самый быстрый, кусает часто.'], cost: { gold: 20, food: 20 }, lvl: 2, size: 1 },
+  troll: { names: ['', '', 'Тролль'], info: ['', '', 'Огромный, стены и замки крушит втрое сильнее.'], cost: { gold: 55, food: 45 }, lvl: 3, size: 2 }
 }
 const MOB = {
   hero: { hp: 140, dmg: 16, cd: 0.45, spd: 7.6, range: 2.4 },
   soldier: { hp: 48, dmg: 7, cd: 0.85, spd: 6.6, range: 1.6 },
   archer: { hp: 30, dmg: 6, cd: 1.2, spd: 6.4, range: 12 },
+  knight: { hp: 125, dmg: 14, cd: 1, spd: 9.2, range: 2.4, charge: 2 },
+  cleric: { hp: 42, dmg: 3, cd: 1.4, spd: 6.4, range: 9, mend: 11 },
+  golem: { hp: 230, dmg: 15, cd: 1.5, spd: 5.2, range: 2.4, cleave: 2.6 },
+  spirit: { hp: 36, dmg: 9, cd: 1.5, spd: 7, range: 12 },
+  warwolf: { hp: 46, dmg: 7, cd: 0.6, spd: 9.8, range: 1.7 },
+  troll: { hp: 240, dmg: 22, cd: 1.7, spd: 5.2, range: 2.7, crush: 3, cleave: 2 },
   worker: { hp: 30, dmg: 0, cd: 1, spd: 5.2, range: 1 },
   shade: { hp: 26, dmg: 4, cd: 1, spd: 4.4, range: 1.5, name: 'Тень' },
   brute: { hp: 120, dmg: 13, cd: 1.7, spd: 2.9, range: 2.2, name: 'Громила' },
@@ -104,10 +124,17 @@ const RECIPES = [
 ]
 const FORAGE = {
   flax: { name: 'Собрать лён', item: 'thread', n: 2 }, herb: { name: 'Сорвать зверобой', item: 'herb', n: 2 },
-  iron: { name: 'Взять руду', item: 'iron', n: 2 }, crystal: { name: 'Взять кристалл', item: 'crystal', n: 2 }
+  iron: { name: 'Взять руду', item: 'iron', n: 2 }, crystal: { name: 'Взять кристалл', item: 'crystal', n: 2 }, chest: { name: 'Открыть сундук' }
 }
+const LOOT = [
+  { name: 'Деревянный сундук', gold: [12, 26], picks: 2, list: [['thread', 2], ['hide', 2], ['herb', 3], ['iron', 2], ['potion', 1], ['torch', 1]] },
+  { name: 'Железный сундук', gold: [30, 55], picks: 2, list: [['iron', 4], ['crystal', 2], ['potion', 2], ['bomb', 1], ['leather', 1], ['bow', 1]] },
+  { name: 'Золотой сундук', gold: [70, 120], picks: 3, list: [['iron', 5], ['crystal', 4], ['bomb', 2], ['heart', 1], ['plate', 1], ['crossbow', 1], ['relic', 1]] }
+]
+const RELIC = [['steel', 'dawn'], ['fire', 'frost'], ['ironmaul', 'breaker']]
+const DUEL = { wait: 3.5, time: 90, gold: 40, valor: 5, hp: 10 }
 const RNAME = { gold: 'Золото', wood: 'Дерево', stone: 'Камень', food: 'Еда', pop: 'Жители', mood: 'Настроение' }
-const HARD = [{ name: 'Легко', mob: 0.7, ai: 0.75, raid: 9 }, { name: 'Обычно', mob: 1, ai: 1, raid: 7 }, { name: 'Сложно', mob: 1.35, ai: 1.3, raid: 5 }]
+const HARD = [{ name: 'Легко', mob: 0.65, ai: 0.75, raid: 9 }, { name: 'Обычно', mob: 1, ai: 1, raid: 7 }, { name: 'Сложно', mob: 1.35, ai: 1.3, raid: 5 }]
 const ENDINGS = [
   'Безликий снял шлем. Под ним было лицо твоего прадеда, и он наконец закрыл глаза. Корона Рассвета снова цела, и носят её все три холма по очереди.',
   'Безликий назвал тебе своё имя, и теперь оно стоит первым в новой книге. Разлом закрылся, а звёзды над цитаделью впервые за триста лет стали просто звёздами.',

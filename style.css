@@ -13,6 +13,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 svg.ic,img.ic{width:20px;height:20px;flex:none;vertical-align:-4px}
 .bar{position:relative;height:9px;border-radius:5px;background:#0006;overflow:hidden}
 .bar i{position:absolute;inset:0;transform-origin:left;background:var(--gold)}
+#fade{position:fixed;inset:0;pointer-events:none;background:#120308;opacity:0}
+#fade.go{animation:fade .7s ease-out}
+@keyframes fade{from{opacity:1}30%{opacity:1}to{opacity:0}}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud button{pointer-events:auto}
 #top{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;gap:8px 20px;align-items:center;background:var(--wine);border-bottom:4px solid var(--deep);padding:7px 16px}
@@ -23,7 +26,7 @@ svg.ic,img.ic{width:20px;height:20px;flex:none;vertical-align:-4px}
 #clock{width:170px;flex:none;font-size:14px;line-height:1.25}
 #dayname{font-weight:800;font-size:16px}
 #daybar{margin:3px 0}
-#daybar b{position:absolute;top:0;bottom:0;right:0;width:32%;background:#3b56b8}
+#daybar b{position:absolute;top:0;bottom:0;right:0;width:20%;background:#3b56b8}
 #daybar i{z-index:1;width:4px;background:#fff}
 #winter{color:var(--soft)}
 #goal{position:absolute;left:16px;top:82px;max-width:min(330px,calc(100% - 150px));background:#390819d9;border-radius:10px;padding:8px 12px;font-weight:700}
@@ -83,6 +86,7 @@ h3{margin:18px 0 6px;font-size:18px}
 .cost .no{color:var(--bad)}
 .cost svg.ic,img.ic{width:17px;height:17px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg.tabs{margin:0 0 12px}
 .seg button{background:var(--deep);color:var(--ink);border-color:#22040e;padding-inline:6px}
 .seg button[aria-pressed=true]{background:var(--gold);color:var(--deep);border-color:#c4871c}
 #pbox.mapbox{position:fixed;inset:0;width:auto;max-height:none;border:0;border-radius:0;padding:0 18px;overflow:hidden}
@@ -173,7 +177,8 @@ kbd{display:none}
 #map{width:84px;height:84px}
 #sys{top:72px;right:112px;grid-template-columns:repeat(2,86px);width:auto}
 #sys button{min-height:38px}
-#toasts{top:76px;left:50%;transform:translateX(-50%);width:min(320px,40%)}
+#boss:not([hidden])~#toasts{top:124px}
+#toasts{top:76px;left:50%;transform:translateX(-50%);width:min(280px,34%)}
 #boss{top:72px;left:50%;transform:translateX(-50%);width:34%}
 #low{right:auto;bottom:10px}
 #acts{bottom:10px;max-width:46%}

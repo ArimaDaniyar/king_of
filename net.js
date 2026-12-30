@@ -11,15 +11,16 @@ function send(name, ...args) {
   else { command(me, name, args); net.dirty = 1 }
 }
 
+const ZONE_X = [0, CAVE.x, HALL(1).x, VAL.x]
 const FLAG = ['ride', 'fly', 'down', 'stun', 'burn', 'slow', 'hid']
 function packWorld() {
   const list = W.ents.filter(u => !u.dead), v = new DataView(new ArrayBuffer(8 + list.length * 12))
   v.setFloat32(0, W.t); v.setUint16(4, W.day); v.setUint16(6, list.length)
   let o = 8
   for (const u of list) {
-    const cave = inCave(u)
-    v.setUint16(o, u.id & 65535); v.setUint8(o + 2, KINDS.indexOf(u.k)); v.setUint8(o + 3, u.team | (u.sub << 3) | (cave ? 64 : 0))
-    v.setInt16(o + 4, Math.round((u.x - (cave ? CAVE.x : 0)) * 100)); v.setInt16(o + 6, Math.round(u.z * 100))
+    const zone = zoneOf(u)
+    v.setUint16(o, u.id & 65535); v.setUint8(o + 2, KINDS.indexOf(u.k)); v.setUint8(o + 3, u.team | (u.sub << 3) | (zone << 6))
+    v.setInt16(o + 4, Math.round((u.x - ZONE_X[zone]) * 100)); v.setInt16(o + 6, Math.round(u.z * 100))
     v.setUint8(o + 8, Math.round(u.dir / TAU * 256) & 255); v.setUint8(o + 9, u.hp > 0 ? Math.max(1, Math.round(clamp(u.hp / u.max, 0, 1) * 255)) : 0); v.setUint8(o + 10, u.atk & 255)
     let f = 0
     FLAG.forEach((k, i) => { if (u[k] > 0) f |= 1 << i })
@@ -33,7 +34,7 @@ function readWorld(buf) {
   W.t = v.getFloat32(0); W.day = v.getUint16(4)
   for (let i = 0, o = 8; i < n; i++, o += 12) {
     const id = v.getUint16(o), b = v.getUint8(o + 3), k = KINDS[v.getUint8(o + 2)], team = b & 7, sub = (b >> 3) & 7
-    const x = v.getInt16(o + 4) / 100 + (b & 64 ? CAVE.x : 0), z = v.getInt16(o + 6) / 100, f = v.getUint8(o + 11)
+    const x = v.getInt16(o + 4) / 100 + ZONE_X[b >> 6], z = v.getInt16(o + 6) / 100, f = v.getUint8(o + 11)
     const u = old.get(id) || { id, x, z, px: x, pz: z }
     const mine = k === 'hero' && team === me, seat = k === 'mount' && team === me && W.heroes[me]?.ride
     Object.assign(u, { k, team, sub, hp: v.getUint8(o + 9) / 255, max: 1, atk: v.getUint8(o + 10) })
@@ -52,22 +53,24 @@ function seen(u) {
   return { x: mix(u.px, u.x, k), z: mix(u.pz, u.z, k) }
 }
 
-const PUB = ['ctl', 'name', 'alive', 'lord', 'vassal', 'shards', 'hp', 'clvl', 'mode', 'armyN', 'chapter']
-const OWN = ['gold', 'wood', 'stone', 'food', 'pop', 'mood', 'tax', 'gifts', 'inv', 'chest', 'sel', 'crafted', 'hired', 'crystals', 'bosses', 'spec', 'target', 'chopped']
+const PUB = ['ctl', 'name', 'alive', 'lord', 'vassal', 'shards', 'hp', 'clvl', 'mode', 'armyN', 'chapter', 'land', 'valor', 'duelDay']
+const OWN = ['gold', 'wood', 'stone', 'food', 'pop', 'mood', 'tax', 'gifts', 'inv', 'chest', 'sel', 'crafted', 'hired', 'crystals', 'bosses', 'spec', 'target', 'chopped', 'auto', 'looted']
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]))
 const near2 = v => Math.round(v * 100) / 100
 function stateFor(i) {
   const own = pick(W.realms[i], OWN)
   for (const k of [...RES, 'mood', 'spec']) own[k] = near2(own[k])
-  return { war: W.war, ally: W.ally, ask: W.ask, rel: W.rel, final: W.final, drops: W.drops.map(d => [d.id, d.i, d.n, near2(d.x), near2(d.z)]), own, bar: [Math.ceil(heroOf(i).hp), heroOf(i).max],
-    pub: W.realms.map(r => ({ ...pick(r, PUB), hp: Math.ceil(r.hp), wp: weaponOf(r), rest: Math.ceil(heroOf(r.i).down || 0), plots: r.plots.map(p => p.type ? [p.type, p.lvl, Math.ceil(p.hp), p.max] : 0) })) }
+  return { war: W.war, ally: W.ally, ask: W.ask, dare: W.dare, duel: W.duel && [W.duel.a, W.duel.b, near2(W.duel.wait), Math.ceil(W.duel.left)], rel: W.rel, final: W.final, drops: W.drops.map(d => [d.id, d.i, d.n, near2(d.x), near2(d.z)]), own, bar: [Math.ceil(heroOf(i).hp), heroOf(i).max],
+    pub: W.realms.map(r => ({ ...pick(r, PUB), hp: Math.ceil(r.hp), wp: weaponOf(r), rest: Math.ceil(heroOf(r.i).down || 0), plots: r.plots.map(p => p.type ? [p.type, p.lvl, Math.ceil(p.hp), p.max] : p.was ? [p.was, p.wasLvl] : 0), wall: r.wall.lvl ? [r.wall.lvl, ...r.wall.seg.map(q => Math.ceil(q.hp))] : 0 })) }
 }
 function readState(s) {
-  Object.assign(W, { war: s.war, ally: s.ally, ask: s.ask, rel: s.rel, final: s.final, drops: s.drops.map(([id, i, n, x, z]) => ({ id, i, n, x, z })) })
+  Object.assign(W, { war: s.war, ally: s.ally, ask: s.ask, dare: s.dare, duel: s.duel && { a: s.duel[0], b: s.duel[1], wait: s.duel[2], left: s.duel[3] }, rel: s.rel, final: s.final, drops: s.drops.map(([id, i, n, x, z]) => ({ id, i, n, x, z })) })
   s.pub.forEach((p, i) => {
-    const r = W.realms[i], { plots, ...rest } = p
+    const r = W.realms[i], { plots, wall, ...rest } = p
     Object.assign(r, rest)
-    plots.forEach((q, k) => Object.assign(r.plots[k], q ? { type: q[0], lvl: q[1], hp: q[2], max: q[3] } : { type: null, lvl: 0 }))
+    plots.forEach((q, k) => Object.assign(r.plots[k], !q ? { type: null, lvl: 0, was: null, wasLvl: 0 } : q.length > 2 ? { type: q[0], lvl: q[1], hp: q[2], max: q[3], was: null, wasLvl: 0 } : { type: null, lvl: 0, was: q[0], wasLvl: q[1] }))
+    r.wall.lvl = wall ? wall[0] : 0
+    r.wall.seg.forEach((q, k) => { q.hp = wall ? wall[k + 1] : 0; q.max = wall ? WALLS[wall[0]].hp : 0 })
   })
   Object.assign(W.realms[me], s.own)
   W.bar = s.bar
@@ -104,6 +107,7 @@ function predict(dt) {
   const h = W.heroes[me], input = W.input[me]
   if (!h || !W.realms[me].alive) return
   h.cd = Math.max(0, (h.cd || 0) - dt)
+  if (W.duel?.wait > 0) W.duel.wait -= dt
   if (!h.down) {
     moveHero(h, W.realms[me], dt, input)
     h.fly = h.ride && me === 1 ? 1 : 0

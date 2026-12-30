@@ -189,7 +189,7 @@ let caveGroup
 function initCave() {
   caveGroup = new THREE.Group()
   const layer = (fn, flip) => {
-    const w = 132, d = 106, g = new THREE.PlaneGeometry(w, d, w, d).rotateX(-Math.PI / 2).translate(CAVE.x + 42, 0, 20), p = g.attributes.position, keep = []
+    const w = 146, d = 122, g = new THREE.PlaneGeometry(w, d, w, d).rotateX(-Math.PI / 2).translate(CAVE.x + 54, 0, 8), p = g.attributes.position, keep = []
     const e = new Float32Array(p.count)
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); e[i] = caveEdge(x, z); p.setY(i, fn(x, z)) }
     const ix = g.index.array
@@ -202,8 +202,8 @@ function initCave() {
   }
   layer(caveFloor); layer(caveCeil, true)
   const { add, done } = kit(), R = seeded(5)
-  for (let i = 0; i < 46; i++) {
-    const [cx, cz, r] = ROOMS[i % 5], a = R() * TAU, q = r * (0.55 + R() * 0.45), x = cx + Math.sin(a) * q, z = cz + Math.cos(a) * q, wx = CAVE.x + x, wz = CAVE.z + z
+  for (let i = 0; i < 66; i++) {
+    const [cx, cz, r] = ROOMS[i % ROOMS.length], a = R() * TAU, q = r * (0.55 + R() * 0.45), x = cx + Math.sin(a) * q, z = cz + Math.cos(a) * q, wx = CAVE.x + x, wz = CAVE.z + z
     if (caveEdge(wx, wz) > -0.8) continue
     const h = 0.7 + R() * 2.4
     if (i % 3) add('rock', lathe([[0, -h * 1.2], [h * 0.12, -h * 0.5], [h * 0.3, 0.2]], 9), '#7b7f95', x, caveCeil(wx, wz), z)
@@ -219,6 +219,19 @@ function initCave() {
 }
 
 const CELL = 76
+const zones = [null, null, null, null]
+function zoneGroup(z) {
+  if (z === 1) return caveGroup
+  const key = z === 2 ? 'hall' + me : 'arena', old = zones[z]
+  if (old?.key === key) return old.g
+  if (old) scene.remove(old.g)
+  const g = z === 2 ? makeHall(me) : makeArena(), at = z === 2 ? HALL(me) : VAL
+  g.position.set(at.x, 0, at.z)
+  g.visible = false
+  scene.add(g)
+  zones[z] = { key, g }
+  return g
+}
 let natureGroup = null, cells = [], fallSet = new Set(), forageMesh = {}, forageAt = 0
 const natGeo = () => cached('natgeo', () => {
   const rocks = kit()
@@ -296,12 +309,12 @@ function stepNature(dt) {
   if (forageAt > 0) return
   forageAt = 0.4
   const by = {}
-  for (const f of W.forage) if (f.on && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 85) (by[f.k] ||= []).push(f)
+  for (const f of W.forage) if ((f.on || f.k === 'chest') && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 85) (by[f.k === 'chest' ? (f.on ? 'chest' : 'open') + f.tier : f.k] ||= []).push(f)
   for (const d of W.drops) (by[d.i === 'shard' ? 'shard' : 'bag'] ||= []).push(d)
   for (const k of PROP_KINDS) {
     const list = by[k] || [], set = forageSet(k)
     list.length = Math.min(60, list.length)
-    list.forEach((f, i) => { dummy.position.set(f.x, hAt(f.x, f.z) + (k === 'shard' ? 0.6 : 0), f.z); dummy.rotation.set(0, f.r || f.id, 0); dummy.scale.setScalar(k === 'bag' ? 1.3 : 1.25); dummy.updateMatrix(); for (const m of set) m.setMatrixAt(i, dummy.matrix) })
+    list.forEach((f, i) => { dummy.position.set(f.x, hAt(f.x, f.z) + (k === 'shard' ? 0.6 : f.tier >= 0 ? -0.04 : 0), f.z); dummy.rotation.set(0, f.r || f.id, 0); dummy.scale.setScalar(k === 'bag' ? 1.3 : 1.25); dummy.updateMatrix(); for (const m of set) m.setMatrixAt(i, dummy.matrix) })
     for (const m of set) { m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true }
   }
 }
@@ -427,59 +440,66 @@ function restItem(o) {
   else if (o.look === 'ogre') { q.x = -a - mix(1.5, 1.32, o.run); q.y = mix(-0.03, -0.3, o.run) }
   else { q.x = -a + mix(0.62, 0.3, o.run); q.y = -0.42 }
 }
-const SEAT = { horse: 0.62, griffin: 0.62, boar: 0.42 }
+const SADDLE = { horse: 1.5, griffin: 1.58, boar: 1.5 }
+function seatOf(u, o) {
+  const s = u.ride && W.mounts[u.team], steed = s && !s.dead && viewOf(s)
+  if (!steed || steed.y === null) return null
+  return steed.y + (SADDLE[steed.look] + steed.R.body.position.y - 1.15) * steed.scale - (o.hipY || 0.92) * o.scale
+}
 function drawUnits(dt, now) {
   frameNo++
   const far = Math.min(150, QUALITY[gfx.level].far)
-  for (const u of W.ents) {
-    if (u.dead) continue
-    const o = viewOf(u), p = seen(u), m = o.mesh
-    o.seen = frameNo
-    const v = dt > 0 ? Math.min(20, Math.hypot(p.x - o.x, p.z - o.z) / dt) : 0
-    o.speed = mix(o.speed, v, Math.min(1, dt * 14))
-    o.x = p.x; o.z = p.z
-    const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z), own = u.k === 'hero' && (u.team === me || !running)
-    m.visible = !u.hid && d < far && !(d < 1.2)
-    if (u.atk !== o.atk) { o.atk = u.atk; o.swing = 1; o.combo++ }
-    o.swing = Math.max(0, o.swing - dt * (o.hero ? (o.look === 'ogre' ? 1.7 : 2.5) : 2))
-    const turn = Math.atan2(Math.sin((u.dir || 0) - o.dir), Math.cos((u.dir || 0) - o.dir))
-    o.dir += turn * Math.min(1, dt * 12)
-    if (!m.visible) { o.y = null; continue }
-    const gy = hAt(p.x, p.z), wet = p.x < 500 && gy < WATER_Y ? WATER_Y - 0.25 : gy, flying = u.k === 'mount' ? heroOf(u.team)?.fly && heroOf(u.team)?.ride : u.fly
-    let y = wet + (o.look === 'shade' || o.look === 'faceless' ? 0.2 + Math.sin(now * 3 + o.phase) * 0.12 : 0)
-    o.lift = mix(o.lift || 0, flying ? 0.5 + Math.min(1.9, o.speed * 0.16) : 0, Math.min(1, dt * 4))
-    y += o.lift
-    const seatY = u.ride ? SEAT[ROLES[u.team].mount] : 0
-    y += seatY
-    o.y = o.y === null ? y : mix(o.y, y, Math.min(1, dt * 16))
-    if (o.spin > 0) o.spin -= dt
-    o.fall = mix(o.fall, u.down ? 1 : 0, Math.min(1, dt * 6))
-    m.position.set(p.x, o.y + o.fall * 0.25, p.z)
-    m.rotation.set(-1.45 * o.fall, o.dir + (o.spin > 0 ? o.spin / 0.45 * TAU : 0), 0, 'YXZ')
-    m.castShadow = d < 40
-    if (o.item) o.item.castShadow = d < 26
-    if (d > 70 && (frameNo + u.id) % 3) continue
-    if (o.hero) {
-      const id = u.down ? null : heldBy(u), w = id && ITEM[id].w
-      hold(o, id)
-      o.sit = u.ride ? Math.min(1, o.speed / 8) + 0.01 : 0
-      o.aim = id === 'bow' || id === 'crossbow'; o.cast = ['staff', 'fire', 'frost'].includes(id)
-      if (o.sit) o.speed = 0
-      if (!w) o.aim = o.cast = 0
-    } else { o.aim = o.look === 'archer0'; o.cast = o.look === 'archer1'  }
-    pose(o, now, d > 70 ? dt * 3 : dt)
-    { const q = QUALITY[gfx.level], g = d > q.crowd * (o.hero ? 1.6 : 1) ? o.far : d > 14 || gfx.level === 0 || !own ? o.rough : o.fine; if (m.geometry !== g) m.geometry = g; if (o.item) o.item.geometry = d > q.crowd ? o.item.low : o.item.fine }
-    if (o.spin > 0) { o.R.armR.rotation.set(-1.5, 0, -0.9); o.R.cape1.rotation.x = 1 }
-    if (o.item) restItem(o)
-    if (d < 60) {
-      if (u.burn > 0 && Math.random() < dt * 14) emit(p.x + rnd(-0.3, 0.3), o.y + rnd(0.5, 1.8), p.z + rnd(-0.3, 0.3), '#ff8a2a', 0.3, 0.5, 0, 1.6, 0, 0, 3, 0.8, -0.6)
-      if (u.slow > 0 && Math.random() < dt * 8) emit(p.x + rnd(-0.4, 0.4), o.y + rnd(0.3, 1.8), p.z + rnd(-0.4, 0.4), '#a8e8ff', 0.14, 0.7, 0, -0.4, 0, 0, 2, 0.9, 0)
-      if (u.stun > 0 && Math.random() < dt * 8) { const a = now * 6 + u.id; emit(p.x + Math.cos(a) * 0.5, o.y + 1.9 * o.scale, p.z + Math.sin(a) * 0.5, '#ffe27a', 0.16, 0.4, 0, 0, 0, 0, 3, 1, 0) }
-      if (o.itemId === 'torch' && Math.random() < dt * 20) { o.item.getWorldPosition(tmpV); emit(tmpV.x + Math.sin(o.dir) * 0.3, tmpV.y + 0.75, tmpV.z + Math.cos(o.dir) * 0.3, '#ff9a2a', 0.22, 0.4, 0, 1.6, 0, 0, 3, 0.8, -0.5) }
-      if (o.speed > 9 && !flying && Math.random() < dt * 12) puff(p.x, p.z, '#c9b48a', 1, 0.5, 0.2, 0.5)
-    }
-  }
+  for (const u of W.ents) if (u.k === 'mount') drawUnit(u, dt, now, far)
+  for (const u of W.ents) if (u.k !== 'mount') drawUnit(u, dt, now, far)
   for (const [id, o] of objs) if (o.seen !== frameNo) dropView(id, o)
+}
+function drawUnit(u, dt, now, far) {
+  if (u.dead) return
+  const o = viewOf(u), p = seen(u), m = o.mesh
+  o.seen = frameNo
+  const v = dt > 0 ? Math.min(20, Math.hypot(p.x - o.x, p.z - o.z) / dt) : 0
+  o.speed = mix(o.speed, v, Math.min(1, dt * 14))
+  o.x = p.x; o.z = p.z
+  const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z), own = u.k === 'hero' && (u.team === me || !running)
+  m.visible = !u.hid && d < far && !(d < 1.2)
+  if (u.atk !== o.atk) { o.atk = u.atk; o.swing = 1; o.combo++ }
+  o.swing = Math.max(0, o.swing - dt * (o.hero ? (o.look === 'ogre' ? 1.7 : 2.5) : 2))
+  const turn = Math.atan2(Math.sin((u.dir || 0) - o.dir), Math.cos((u.dir || 0) - o.dir))
+  o.dir += turn * Math.min(1, dt * 12)
+  if (!m.visible) { o.y = null; return }
+  const gy = hAt(p.x, p.z), wet = p.x < 500 && gy < WATER_Y ? WATER_Y - 0.25 : gy, flying = u.k === 'mount' ? heroOf(u.team)?.fly && heroOf(u.team)?.ride : u.fly
+  let y = wet + (o.look === 'shade' || o.look === 'faceless' ? 0.2 + Math.sin(now * 3 + o.phase) * 0.12 : 0)
+  o.lift = mix(o.lift || 0, flying ? 0.5 + Math.min(1.9, o.speed * 0.16) : 0, Math.min(1, dt * 4))
+  const seat = seatOf(u, o)
+  o.y = seat ?? (o.y === null ? y + o.lift : mix(o.y, y + o.lift, Math.min(1, dt * 16)))
+  if (o.spin > 0) o.spin -= dt
+  o.fall = mix(o.fall, u.down ? 1 : 0, Math.min(1, dt * 6))
+  m.position.set(p.x, o.y + o.fall * 0.25, p.z)
+  m.rotation.set(-1.45 * o.fall, o.dir + (o.spin > 0 ? o.spin / 0.45 * TAU : 0), 0, 'YXZ')
+  m.castShadow = d < 40
+  if (o.item) o.item.castShadow = d < 26
+  if (d > 70 && (frameNo + u.id) % 3) return
+  if (o.hero) {
+    const id = u.down ? null : heldBy(u), w = id && ITEM[id].w
+    hold(o, id)
+    o.sit = u.ride ? Math.min(1, o.speed / 8) + 0.01 : 0
+    o.aim = id === 'bow' || id === 'crossbow'; o.cast = ['staff', 'fire', 'frost'].includes(id)
+    if (o.sit) o.speed = 0
+    if (!w) o.aim = o.cast = 0
+  } else { o.aim = o.look === 'archer0'; o.cast = o.look === 'archer1' || o.look === 'cleric'  }
+  o.laden = u.k === 'mount' && !!heroOf(u.team)?.ride
+  pose(o, now, d > 70 ? dt * 3 : dt)
+  { const q = QUALITY[gfx.level], g = d > q.crowd * (o.hero ? 1.6 : 1) ? o.far : d > 14 || gfx.level === 0 || !own ? o.rough : o.fine; if (m.geometry !== g) m.geometry = g; if (o.item) o.item.geometry = d > q.crowd ? o.item.low : o.item.fine }
+  if (o.spin > 0) { o.R.armR.rotation.set(-1.5, 0, -0.9); o.R.cape1.rotation.x = 1 }
+  if (o.item) restItem(o)
+  if (d < 60) {
+    if (u.burn > 0 && Math.random() < dt * 14) emit(p.x + rnd(-0.3, 0.3), o.y + rnd(0.5, 1.8), p.z + rnd(-0.3, 0.3), '#ff8a2a', 0.3, 0.5, 0, 1.6, 0, 0, 3, 0.8, -0.6)
+    if (u.slow > 0 && Math.random() < dt * 8) emit(p.x + rnd(-0.4, 0.4), o.y + rnd(0.3, 1.8), p.z + rnd(-0.4, 0.4), '#a8e8ff', 0.14, 0.7, 0, -0.4, 0, 0, 2, 0.9, 0)
+    if (o.look === 'spirit' && Math.random() < dt * 26) emit(p.x + rnd(-0.25, 0.25), o.y + rnd(0.3, 2), p.z + rnd(-0.25, 0.25), '#ff8a2a', 0.26, 0.5, 0, 1.8, 0, 0, 2.6, 0.7, -0.6)
+    if (u.stun > 0 && Math.random() < dt * 8) { const a = now * 6 + u.id; emit(p.x + Math.cos(a) * 0.5, o.y + 1.9 * o.scale, p.z + Math.sin(a) * 0.5, '#ffe27a', 0.16, 0.4, 0, 0, 0, 0, 3, 1, 0) }
+    if (o.itemId === 'torch' && Math.random() < dt * 20) { o.item.getWorldPosition(tmpV); emit(tmpV.x + Math.sin(o.dir) * 0.3, tmpV.y + 0.75, tmpV.z + Math.cos(o.dir) * 0.3, '#ff9a2a', 0.22, 0.4, 0, 1.6, 0, 0, 3, 0.8, -0.5) }
+    if (o.speed > 9 && !flying && Math.random() < dt * 12) puff(p.x, p.z, '#c9b48a', 1, 0.5, 0.2, 0.5)
+  }
 }
 
 const shadowSwap = []
@@ -515,6 +535,7 @@ function drawSites(now) {
     sites[key] = { sig, g }
     return g
   }
+  const drop = key => { if (sites[key]) { scene.remove(sites[key].g); delete sites[key] } }
   for (const r of W.realms) {
     const h = HILLS[r.i], own = ownerOf(r.i), team = own < 0 ? 3 : own, g = put('c' + r.i, `${team}|${r.clvl}`, () => makeCastle(team, r.clvl, r.i), h.x, h.z, h.face)
     const f = g.getObjectByName('flag'), k = g.getObjectByName('ring'), s = g.getObjectByName('sky')
@@ -526,8 +547,24 @@ function drawSites(now) {
     for (const p of r.plots) {
       const a = Math.atan2(p.x - h.x, p.z - h.z)
       if (p.type) lodSite(put(`p${r.i}${p.k}`, p.type + p.lvl, () => makeBuilding(p.type, p.lvl, r.i), p.x, p.z, a), p, 34)
-      else if (show) put(`p${r.i}${p.k}`, 'plot', makePlot, p.x, p.z, a)
-      else if (sites[`p${r.i}${p.k}`]) { scene.remove(sites[`p${r.i}${p.k}`].g); delete sites[`p${r.i}${p.k}`] }
+      else if (p.was) lodSite(put(`p${r.i}${p.k}`, 'ruin' + p.was, () => makeRuin(p.was, r.i), p.x, p.z, a), p, 30)
+      else if (show && p.k < openPlots(r)) put(`p${r.i}${p.k}`, 'plot', makePlot, p.x, p.z, a)
+      else if (show && r.i === me && r.land < LAND_COST.length && p.k < openPlots(r) + 4) put(`p${r.i}${p.k}`, 'lot', makeLot, p.x, p.z, a)
+      else drop(`p${r.i}${p.k}`)
+    }
+    for (const s of r.wall.seg) {
+      const key = `w${r.i}:${s.k}`, lvl = r.wall.lvl, gated = isGate(s)
+      if (!lvl) { drop(key); drop(key + 'd'); continue }
+      const cut = s.hp <= 0 ? 1 : 0
+      lodSite(put(key, `${lvl}${cut}`, () => makeWall(r.i, lvl, gated ? 1 : 0, cut, lvl > 2 ? 1 : 0), h.x, h.z, s.a), s, 40)
+      if (!gated) continue
+      if (cut) { drop(key + 'd'); continue }
+      const d = put(key + 'd', 'door', () => makeDoor(r.i), h.x, h.z, s.a), near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z)
+      d.visible = near < 90
+      if (near > 60) continue
+      if (!((s.look = (s.look || 0) - 1) > 0)) { s.look = 8; s.open = W.ents.some(u => !u.dead && !u.hid && u.team < 3 && !hostile(u.team, r.i) && Math.abs(u.x - s.x) < 5 && Math.abs(u.z - s.z) < 5) }
+      s.lift = mix(s.lift || 0, s.open ? 1 : 0, 0.12)
+      d.position.y = hAt(h.x, h.z) - s.lift * 3.3
     }
   }
 }
@@ -587,12 +624,17 @@ const focusRealm = () => W.realms[me].alive ? me : (W.realms[me].lord >= 0 && W.
 const focusView = () => objs.get(heroOf(focusRealm())?.id)
 
 function blockedAt(p) {
-  if (p.x > 500) return caveEdge(p.x, p.z) > -0.3 || p.y < hAt(p.x, p.z) + 0.5 || p.y > caveCeil(p.x, p.z) - 0.4
+  const zone = zoneOf(p)
+  if (zone === 2) { const c = HALL(hallOf(p.x)), x = p.x - c.x, z = p.z - c.z; return Math.abs(x) > 12.7 || z < -16.4 || z > 16.4 || p.y > 11 - Math.abs(x) * 0.25 || p.y < hAt(p.x, p.z) + 0.4 || HALL_SOLID.some(([u, v, r], i) => i < 8 && Math.hypot(x - u, z - v) < r + 0.15) }
+  if (zone === 3) return p.y < 0.4 || Math.hypot(p.x - VAL.x, p.z - VAL.z) > 16.5
+  if (zone === 1) return caveEdge(p.x, p.z) > -0.3 || p.y < hAt(p.x, p.z) + 0.5 || p.y > caveCeil(p.x, p.z) - 0.4
   if (p.y < hAt(p.x, p.z) + 0.35) return true
   for (const s of W.structs) {
     const d = Math.hypot(p.x - s.x, p.z - s.z), big = s.castle
+    if (!big && !s.type) continue
     if (d < (big ? 9.6 : s.r * 0.8) && p.y < hAt(s.x, s.z) + (big ? (d < 6 ? 17 : 9) : 4.2)) return true
   }
+  for (const r of W.realms) if (r.wall.lvl) { const h = HILLS[r.i]; if (Math.abs(Math.hypot(p.x - h.x, p.z - h.z) - WALL_R) < 0.8 && segAt(r, p).hp > 0 && p.y < h.h + [0, 3, 4, 5.4][r.wall.lvl]) return true }
   return false
 }
 function moveCamera(dt, now) {
@@ -616,7 +658,7 @@ function moveCamera(dt, now) {
     look.idle += dt
     if (touchPlay && look.idle > 0.9 && o && o.speed > 0.6) look.yaw += clamp(-input.x, -1, 1) * 1.1 * dt
     const x = o ? o.x : HILLS[me].x, z = o ? o.z : HILLS[me].z, hy = (o?.y ?? hAt(x, z)), up = (me === 2 ? 2.5 : 2.2) + (h?.ride ? 0.5 : 0)
-    if (Math.hypot(camLook.x - x, camLook.z - z) > 25) { camLook.set(x, hy + up, z); firstFrame = true }
+    if (Math.hypot(camLook.x - x, camLook.z - z) > 25) { camLook.set(x, hy + up, z); firstFrame = true; forageAt = 0 }
     camLook.x = x; camLook.z = z
     camLook.y = mix(camLook.y, hy + up, firstFrame ? 1 : Math.min(1, dt * 9))
     const cp = Math.cos(look.pitch), dir = tmpV.set(Math.sin(look.yaw) * cp, Math.sin(look.pitch), Math.cos(look.yaw) * cp), max = (me === 2 ? 8.2 : 7.2) * (h?.ride ? 1.35 : 1) * zoom * tall
@@ -638,43 +680,47 @@ function nearRocks(x, z, r) {
 }
 
 function render(dt, now) {
-  const s = season(), k = firstFrame ? 1 : Math.min(1, dt * 1.2), t = W.t, hero = focusView(), cave = running && hero && hero.x > 500
+  const s = season(), k = firstFrame ? 1 : Math.min(1, dt * 1.2), t = W.t < NIGHT ? W.t / NIGHT * 0.7 : 0.7 + (W.t - NIGHT) / (1 - NIGHT) * 0.3, hero = focusView(), zone = running && hero ? zoneOf(hero) : 0, cave = zone === 1, hall = zone === 2, arena = zone === 3
   U.uTime.value = now
   U.uA.value.lerp(GA[s], k); U.uB.value.lerp(GB[s], k)
   U.uSnow.value = mix(U.uSnow.value, s === 3 ? 1 : 0, k * 0.8)
   U.uFlower.value = mix(U.uFlower.value, s < 2 ? 1 : 0, k)
   MATS.leaf.color.lerp(LEAF[s], k); MATS.bush.color.lerp(LEAF2[s], k); MATS.pine.color.lerp(PINE[s], k)
-  const night = cave ? 1 : smooth(0.64, 0.74, t) * (1 - smooth(0.95, 1, t))
+  const night = cave ? 1 : hall ? 0.35 : arena ? 0 : smooth(0.64, 0.74, t) * (1 - smooth(0.95, 1, t))
   lightK = mix(1, 0.3, night)
   U.uAmb.value = mix(0.38, 0.05, night)
   U.uCut.value = running ? boom2 - 0.6 : 3
   MATS.leaf.alphaTest = s === 3 ? 0.62 : 0.42
-  const dusk = cave ? 0 : Math.max(smooth(0.5, 0.62, t) * (1 - smooth(0.66, 0.73, t)), 1 - smooth(0.0, 0.07, t), smooth(0.96, 1, t))
-  const day = cave ? 0 : (1 - smooth(0.65, 0.695, t)) * smooth(-0.02, 0.05, t), moon = cave ? 0 : smooth(0.705, 0.76, t) * (1 - smooth(0.95, 0.99, t))
+  const dusk = cave || hall ? 0 : arena ? 0.75 : Math.max(smooth(0.5, 0.62, t) * (1 - smooth(0.66, 0.73, t)), 1 - smooth(0.0, 0.07, t), smooth(0.96, 1, t))
+  const day = zone ? (arena ? 1 : 0) : (1 - smooth(0.65, 0.695, t)) * smooth(-0.02, 0.05, t), moon = zone ? 0 : smooth(0.705, 0.76, t) * (1 - smooth(0.95, 0.99, t))
   SKY_U.uTop.value.copy(SKYS.top[s]).lerp(SKYS.duskT, dusk * 0.6).lerp(SKYS.nightT, night)
   SKY_U.uHor.value.copy(SKYS.hor[s]).lerp(SKYS.duskH, dusk * 0.85).lerp(SKYS.nightH, night)
   SKY_U.uCloud.value.set('#ffffff').lerp(tc.set('#ffb98a'), dusk * 0.8).lerp(tc.set('#27355e'), night)
   SKY_U.uNight.value = night
   const sd = SKY_U.uSun.value
-  if (t < NIGHT) { const a = mix(0.35, Math.PI - 0.3, t / NIGHT); sd.set(Math.cos(a), Math.sin(a) * 0.85 + 0.04, 0.62) } else sd.set(-0.5, 0.75, 0.5)
+  if (arena) sd.set(0.55, 0.5, -0.65)
+  else if (hall) sd.set(0.42, 1, 0.34)
+  else if (t < 0.7) { const a = mix(0.35, Math.PI - 0.3, t / 0.7); sd.set(Math.cos(a), Math.sin(a) * 0.85 + 0.04, 0.62) } else sd.set(-0.5, 0.75, 0.5)
   sd.normalize()
   SKY_U.uSunC.value.set('#fff1d0').lerp(tc.set('#ff9a50'), dusk).multiplyScalar(Math.max(day, 0.02)).add(tc.set('#a9c4ff').multiplyScalar(moon * 0.6))
   const far = QUALITY[gfx.level].far
-  if (cave) { scene.fog.color.set('#141a30'); scene.fog.near = 9; scene.fog.far = 58 } else { scene.fog.color.copy(SKY_U.uHor.value); scene.fog.near = s === 3 ? 30 : 55; scene.fog.far = s === 3 ? Math.min(210, far) : far + 40 }
+  if (cave) { scene.fog.color.set('#141a30'); scene.fog.near = 9; scene.fog.far = 58 } else if (hall) { scene.fog.color.set(['#5a4030', '#2f2a66', '#4a3420'][me]); scene.fog.near = 22; scene.fog.far = 90 } else if (arena) { scene.fog.near = 70; scene.fog.far = 260; scene.fog.color.copy(SKY_U.uHor.value) } else { scene.fog.color.copy(SKY_U.uHor.value); scene.fog.near = s === 3 ? 30 : 55; scene.fog.far = s === 3 ? Math.min(210, far) : far + 40 }
   sun.color.set('#fff0d2').lerp(tc.set('#ff9c55'), dusk).lerp(tc.set('#86a8ff'), night)
-  sun.intensity = cave ? 0 : day * 3.5 + moon * 0.95
-  hemi.intensity = cave ? 0.75 : mix(0.95, 0.42, night)
-  hemi.color.set('#cfe4ff').lerp(tc.set('#6f8cff'), night)
+  sun.intensity = cave ? 0 : hall ? 1.7 : day * 3.5 + moon * 0.95
+  if (hall) sun.color.set(['#ffd9a0', '#f2e6ff', '#ffc890'][me])
+  hemi.intensity = cave ? 0.75 : hall ? 0.95 : mix(0.95, 0.42, night)
+  hemi.color.set(hall ? ['#ffe6c4', '#ece2f4', '#ffdcb4'][me] : '#cfe4ff').lerp(tc.set('#6f8cff'), hall ? 0 : night)
   for (const m of lit) MATS[m].envMapIntensity = mix(0.6, 0.12, night)
   U.uSky.value.set(0.3, 0.36, 0.42).multiplyScalar(mix(0.42, 0.14, night))
   MATS.cave.envMapIntensity = 0.1
   const flick = 1 + Math.sin(now * 11) * 0.05 + Math.sin(now * 17) * 0.05
-  torch.intensity = night * (cave ? 34 : 26) * flick
-  MATS.glow.color.set('#3a3138').lerp(tc.set('#ffb546').multiplyScalar(2.6), Math.max(night, dusk * 0.8))
-  const out = [terrain, sky, water, natureGroup]
-  for (const g of out) g.visible = !cave
-  grass.visible = flowers.visible = !cave
-  caveGroup.visible = !!cave
+  torch.intensity = hall ? 14 * flick : night * (cave ? 34 : 26) * flick
+  MATS.glow.color.set('#3a3138').lerp(tc.set('#ffb546').multiplyScalar(2.6), hall || arena ? 1 : Math.max(night, dusk * 0.8))
+  if (hall && me === 1) MATS.glow.color.set('#9fd0ff').multiplyScalar(1.8)
+  for (const g of [terrain, water, natureGroup, grass, flowers]) g.visible = !zone
+  sky.visible = !cave && !hall
+  caveGroup.visible = cave
+  for (const z of [2, 3]) if (zone === z) zoneGroup(z).visible = true; else if (zones[z]) zones[z].g.visible = false
 
   stepNature(dt)
   drawUnits(dt, now)
@@ -689,10 +735,11 @@ function render(dt, now) {
     smoke = 0.5
     const c = camera.position
     for (const r of W.realms) if (Math.hypot(HILLS[r.i].x - c.x, HILLS[r.i].z - c.z) < 75) {
-      for (const p of r.plots) if (p.type === 'house') puff(p.x + 0.7, p.z - 0.4, night > 0.5 ? '#3a4260' : '#c9c6c2', 1, 0.7, 4.8, 1.6)
+      for (const p of r.plots) if (p.was && Math.random() < 0.35) puff(p.x, p.z, '#4c4744', 1, 0.6, 1, 1.3); else if (p.type === 'house') puff(p.x + 0.7, p.z - 0.4, night > 0.5 ? '#3a4260' : '#c9c6c2', 1, 0.7, 4.8, 1.6)
       if (r.i === 2 && r.alive) puff(front(2, -3, 3).x, front(2, -3, 3).z, night > 0.5 ? '#4a4260' : '#b9b2a8', 2, 1.3, 13 + r.clvl * 2, 2)
     }
-    if (W.final && !cave && Math.hypot(c.x, c.z) < 110) for (let i = 0; i < 5; i++) emit(rnd(-9, 9), hAt(0, 0) + 0.3, rnd(-9, 9), '#8a3cff', 0.5, 3, 0, 2.4, 0, 0, 2, 0.6, 0.4)
+    if (arena) for (let i = 0; i < 3; i++) emit(VAL.x + rnd(-17, 17), rnd(0, 7), VAL.z + rnd(-17, 17), '#ffd76a', 0.09, 3.4, rnd(-0.3, 0.3), 0.35, rnd(-0.3, 0.3), 0, 2.4, 0.9, 0)
+    if (W.final && !zone && Math.hypot(c.x, c.z) < 110) for (let i = 0; i < 5; i++) emit(rnd(-9, 9), hAt(0, 0) + 0.3, rnd(-9, 9), '#8a3cff', 0.5, 3, 0, 2.4, 0, 0, 2, 0.6, 0.4)
   }
   stepParts(dt)
   moveCamera(dt, now)
@@ -703,8 +750,11 @@ function render(dt, now) {
   const crystal = STORM[running && hero ? objs.get(heroOf(me)?.id)?.itemId : ''], cx = camera.position.x - fr.x, cz = camera.position.z - fr.z, cl = Math.hypot(cx, cz) || 1
   torch.position.set(fr.x + cx / cl * 1.1, fy + 3.5, fr.z + cz / cl * 1.1)
   torch.color.set(crystal ? '#ffffff' : cave ? '#ffd2a0' : '#ffbf80')
-  if (crystal) torch.color.lerp(tc.set(crystal), 0.42)
-  if (cave) {
+  if (crystal) torch.color.lerp(tc.set(crystal), hall ? 0.12 : 0.42)
+  if (hall) {
+    const q = Math.hypot(fr.x - HALL(me).x, fr.z + 13) < 12 ? [0, 4.5, -10.5] : [fr.x < HALL(me).x ? -10.5 : 10, 3, fr.z < -1 ? -6 : fr.z < 7 ? 3 : 10]
+    gate.color.set(['#ffb060', '#d8b8ff', '#ff9440'][me]); gate.intensity = 30 * flick; gate.position.set(HALL(me).x + q[0], q[1], q[2])
+  } else if (arena) { gate.color.set('#ffb050'); gate.intensity = 40; gate.position.set(VAL.x, 5, VAL.z - 14) } else if (cave) {
     let best = null, bd = 30
     for (const f of W.forage) if (f.on && f.k === 'crystal') { const d = Math.hypot(f.x - fr.x, f.z - fr.z); if (d < bd) { bd = d; best = f } }
     gate.color.set('#6fb8ff'); gate.intensity = best ? 30 : 0
@@ -720,7 +770,7 @@ function render(dt, now) {
   const mu = motes.material.uniforms
   mu.uC.value.set(c.x, fy, c.z)
   mu.uKind.value = s === 3 ? 0 : s === 2 && night < 0.5 ? 1 : 2
-  motes.visible = !cave && (s === 3 || s === 2 || night > 0.5)
+  motes.visible = !zone && (s === 3 || s === 2 || night > 0.5)
   drawBars()
   if (!cave && (gfx.level > 1 || frameNo % 2 || firstFrame)) renderer.shadowMap.needsUpdate = true
   POST.render(renderer, scene, camera)
@@ -742,20 +792,22 @@ function drawBars() {
   if (running) {
     for (const u of W.ents) if (!(u.k === 'hero' && u.team === me) && !u.down && !u.hid && u.k !== 'mount' && u.hp > 0 && u.hp < u.max) { const o = objs.get(u.id); if (o?.mesh.visible && o.y !== null) put(o.x, o.y + (o.fine ? 2.35 : 1.95) * o.scale + 0.35, o.z, MOB[u.k].boss ? 3 : 1, u.hp / u.max, col(u.team)) }
     for (const s of W.structs) {
+      if (!s.castle && !s.type) continue
       const r = W.realms[s.realm], hp = structHp(s), max = s.castle ? CASTLE_HP[r.clvl] : s.max, f = s.castle ? front(s.realm, 10) : s
       if (hp > 0 && hp < max) put(f.x, hAt(s.x, s.z) + (s.castle ? 9 : 5.5), f.z, s.castle ? 5 : 2.4, hp / max, col(s.realm))
     }
   }
+  if (running) for (const r of W.realms) if (r.wall.lvl) for (const s of r.wall.seg) if (s.hp > 0 && s.hp < s.max) put(s.x, hAt(s.x, s.z) + [0, 4.4, 5, 6.6][r.wall.lvl], s.z, 2.4, s.hp / s.max, col(r.i))
   barsBg.count = barsFg.count = n
   barsBg.instanceMatrix.needsUpdate = barsFg.instanceMatrix.needsUpdate = true
   if (barsFg.instanceColor) barsFg.instanceColor.needsUpdate = true
 }
 
 const pause = () => new Promise(r => setTimeout(r))
-const PROP_KINDS = ['flax', 'herb', 'iron', 'crystal', 'bag', 'shard']
+const PROP_KINDS = ['flax', 'herb', 'iron', 'crystal', 'bag', 'shard', 'chest0', 'chest1', 'chest2', 'open0', 'open1', 'open2']
 async function warm(tell) {
   cached('land', () => landData(420))
-  const stage = new THREE.Group(), units = [], total = Object.keys(LOOK).length + 14
+  const stage = new THREE.Group(), units = [], total = Object.keys(LOOK).length + 15
   let done = 0
   const step = async () => { tell(Math.min(1, ++done / total)); await pause() }
   const put = m => { stage.add(m); return m }
@@ -767,7 +819,9 @@ async function warm(tell) {
   await step()
   for (let i = 0; i < 3; i++) { for (let l = 1; l < 4; l++) put(makeCastle(i, l, i)); await step() }
   for (const t in BUILD_KIT) for (let i = 0; i < 3; i++) for (const l of [1, 3]) put(makeBuilding(t, l, i))
-  put(makePlot())
+  put(makePlot()); put(makeLot())
+  await step()
+  for (let i = 0; i < 3; i++) { for (const l of [1, 2, 3]) put(makeWall(i, l, 1, 0, l > 2 ? 1 : 0)); put(makeDoor(i)); put(makeRuin('tower', i)); put(makeRuin('house', i)) }
   await step()
   const spare = Object.keys(SHOT).map(k => [k, put(shotMesh(k))])
   put(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), pingMat(0)))
@@ -803,7 +857,9 @@ async function warm(tell) {
 }
 function buildAhead() {
   const jobs = [], next = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 4000 }) : f => setTimeout(f, 120)
-  for (const t in BUILD_KIT) jobs.push(() => makeBuilding(t, 2, me))
+  for (const t in BUILD_KIT) jobs.push(() => makeBuilding(t, 2, me), () => makeRuin(t, me))
+  for (const g of [0, 1]) for (const l of [1, 2, 3]) for (const c of [0, 1]) jobs.push(() => makeWall(me, l, g, c, l > 2 ? 1 : 0))
+  jobs.push(() => zoneGroup(2), () => zoneGroup(3))
   const go = () => { jobs.shift()?.(); if (jobs.length) next(go) }
   next(go)
 }
